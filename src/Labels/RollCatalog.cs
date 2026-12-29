@@ -6,15 +6,19 @@ using System.Text.Json;
 
 namespace LabelMaker.Labels;
 
-/// <summary>A label's shape. Folded labels have two equal sides along their length; the tail wraps a cable and isn't printed.</summary>
-public sealed record LabelSize(double Length, double Width, bool Folded = false, double Tail = 0)
+/// <summary>A label's shape. Folded labels have two equal sides along their length; the tail wraps a cable and isn't printed.
+/// Spot is the diameter of each sticker on a pair of round ones, one at each end of the length.
+/// Side is the length of each end on jewelry tags, which have a thin strip between two ends.</summary>
+public sealed record LabelSize(double Length, double Width, bool Folded = false, double Tail = 0, double Spot = 0, double Side = 0)
 {
-    public override string ToString() => Folded ? $"Cable label, {Length / 2:0.#} × {Width:0.#} mm" : $"{Length:0.#} × {Width:0.#} mm";
+    public override string ToString() => Spot > 0 ? $"Two round labels, {Spot:0.#} mm" : Folded ? $"{(Tail > 0 ? "Cable label" : "Folding tag")}, {Length / 2:0.#} × {Width:0.#} mm"
+        : Side > 0 ? $"Jewelry tag, {Side:0.#} × {Width:0.#} mm ends" : $"{Length:0.#} × {Width:0.#} mm";
 }
 
 /// <summary>
-/// Finds a roll's label size from the product code on its chip. The printer doesn't report sizes, so this asks
-/// NIIMBOT's catalogue, as the phone app does. Only the product code is sent, and answers are kept for offline use.
+/// Finds a roll's label size from the product code on its chip. The printer doesn't report sizes. Rolls that NIIMBOT
+/// lists for the D11 are built in (d11-rolls.json); for others this asks its catalogue, as the phone app does. Only the
+/// product code is sent, and answers are kept for offline use.
 /// </summary>
 public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = null)
 {
@@ -22,15 +26,28 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
     private readonly HttpClient _http = new(handler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromSeconds(8) };
     private readonly ConcurrentDictionary<string, LabelSize> _known = Load(cacheFile);
 
+    private sealed record Rolls(LabelSize Size, string[] Codes);
+    private static readonly Rolls[] BuiltIn = ReadBuiltIn();
+
+    /// <summary>Every label shape that fits the D11: plain ones first, by width and length.</summary>
+    public static IReadOnlyList<LabelSize> Sizes { get; } = [.. BuiltIn.Select(r => r.Size)];
+
+    // Must stay below BuiltIn, which it reads when created.
     public static RollCatalog Default { get; } = new(Path.Combine(AppSettings.Folder, "rolls.json"));
+
+    private static Rolls[] ReadBuiltIn()
+    {
+        using var file = typeof(RollCatalog).Assembly.GetManifestResourceStream("d11-rolls.json")!;
+        return JsonSerializer.Deserialize<Rolls[]>(file)!;
+    }
 
     private static ConcurrentDictionary<string, LabelSize> Load(string file)
     {
-        var known = new ConcurrentDictionary<string, LabelSize> { ["092323006"] = new(74, 12.5, true, 35), ["02282280"] = new(30, 15) };
+        var known = new ConcurrentDictionary<string, LabelSize>(BuiltIn.SelectMany(r => r.Codes, (r, code) => KeyValuePair.Create(code, r.Size)));
         try
         {
             foreach (var (code, size) in JsonSerializer.Deserialize<Dictionary<string, LabelSize>>(File.ReadAllText(file)) ?? [])
-                if (size is not null && Fits(size)) known[code] = size;
+                if (size is not null && Fits(size)) known.TryAdd(code, size); // built-in sizes win over older saved answers
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
         return known;
@@ -68,10 +85,25 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
         if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("data", out var d) || d.ValueKind != JsonValueKind.Object) return null;
         double Number(string name) => d.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
         var cable = d.TryGetProperty("isCable", out var c) && c.ValueKind == JsonValueKind.True;
-        var folded = cable && d.TryGetProperty("inputAreas", out var areas) && areas.ValueKind == JsonValueKind.Array && areas.GetArrayLength() == 2;
-        var size = new LabelSize(Number("width"), Number("height"), folded, cable && Number("cableDirection") == 1 ? Number("cableLength") : 0);
+        double length = Number("width"), width = Number("height");
+        if (width > LabelDocument.MaxWidth) (length, width) = (width, length); // some are listed upright
+        var areas = d.TryGetProperty("inputAreas", out var a) && a.ValueKind == JsonValueKind.Array ? a.GetArrayLength() : 0;
+        var size = new LabelSize(length, width);
+        if (cable) size = size with { Folded = areas != 1, Tail = Number("cableDirection") == 1 ? Number("cableLength") : 0 };
+        else if (areas == 2 && Left(a[0]) is { } first && Left(a[1]) is { } second)
+        {
+            // The catalogue doesn't name shapes, but where the two areas sit tells them apart.
+            var apart = Math.Abs(second - first);
+            var round = length == 2 * width && apart >= length / 2 - 0.1;
+            if (round) size = size with { Spot = Math.Min(Math.Round((length - apart) * 2) / 2, width) };
+            else if (apart > 0.6 * length) size = size with { Side = Math.Min(25, Math.Round(length / 3, 1)) };
+            else if (apart > 0.4 * length) size = size with { Folded = true };
+        }
         return Fits(size) ? size : null;
     }
+
+    private static double? Left(JsonElement area) =>
+        area.ValueKind == JsonValueKind.Object && area.TryGetProperty("x", out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : null;
 
     private static bool Fits(LabelSize s) =>
         s.Length is >= LabelDocument.MinLength and <= LabelDocument.MaxLength && s.Width is >= LabelDocument.MinWidth and <= LabelDocument.MaxWidth && s.Tail is >= 0 and <= 200;

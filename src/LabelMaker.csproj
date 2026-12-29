@@ -17,4 +17,7 @@
     <Resource Include="app.ico" />
     <InternalsVisibleTo Include="LabelMaker.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Labels\d11-rolls.json" LogicalName="d11-rolls.json" />
+  </ItemGroup>
 </Project>

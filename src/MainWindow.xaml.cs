@@ -16,8 +16,7 @@ namespace LabelMaker;
 public partial class MainWindow : Window
 {
     private const string FileFilter = "Labels (*.label)|*.label";
-    private static readonly LabelSize[] Sizes =
-        [new(22, 12), new(30, 12), new(40, 12), new(22, 14), new(30, 14), new(40, 14), new(50, 14), new(30, 15), new(40, 15), new(50, 15), new(74, 12.5, true, 35)];
+    private static readonly LabelSize[] Sizes = [.. RollCatalog.Sizes];
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -184,7 +183,7 @@ public partial class MainWindow : Window
         var doc = LabelDocument.Starter();
         doc.Resize(_rollSize ?? _doc.Size);
         var t = doc.Elements[0];
-        (t.X, t.Y, t.Width, t.Height) = (1, 1, doc.DesignLength - 2, doc.Width - 2);
+        (t.X, t.Y, t.Width, t.Height) = (Math.Round(doc.Place.X, 2), Math.Round(doc.Place.Y, 2), Math.Round(doc.Place.Width, 2), Math.Round(doc.Place.Height, 2));
         Load(doc, null);
         Canvas.Selected = t;
         SelectContents();
@@ -241,10 +240,11 @@ public partial class MainWindow : Window
         CustomSize.Visibility = SizeBox.SelectedIndex == Sizes.Length ? Visibility.Visible : Visibility.Collapsed;
         LengthBox.Text = _doc.Length.ToString(CultureInfo.CurrentCulture);
         WidthBox.Text = _doc.Width.ToString(CultureInfo.CurrentCulture);
-        BothSidesBox.Visibility = _doc.Folded ? Visibility.Visible : Visibility.Collapsed;
+        BothSidesBox.Visibility = _doc.Paired ? Visibility.Visible : Visibility.Collapsed;
+        BothSidesBox.Content = _doc.Round ? "Print the same on both circles" : "Print the same on both sides";
         BothSidesBox.IsChecked = _doc.SameOnBothSides;
         MismatchPanel.Visibility = _rollSize is not null && _rollSize != _doc.Size ? Visibility.Visible : Visibility.Collapsed;
-        MismatchText.Text = $"The printer is loaded with a different size: {_rollSize}.";
+        MismatchText.Text = $"The printer is loaded with a different label: {_rollSize}.";
         _loading = false;
     }
 
@@ -261,7 +261,7 @@ public partial class MainWindow : Window
     private void OnCustomSize(object s, RoutedEventArgs e)
     {
         if (_loading) return;
-        if (double.TryParse(LengthBox.Text, out var l) && double.TryParse(WidthBox.Text, out var w)) _doc.Resize(new(l, w, _doc.Folded, _doc.Tail));
+        if (double.TryParse(LengthBox.Text, out var l) && double.TryParse(WidthBox.Text, out var w)) _doc.Resize(_doc.Size with { Length = l, Width = w });
         ShowSize(); // shows the limits that were applied
     }
 
@@ -323,20 +323,27 @@ public partial class MainWindow : Window
 
     private void SelectContents() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { ValueBox.Focus(); ValueBox.SelectAll(); });
 
-    private double CodeSide => Math.Min(_doc.Width - 1, 11);
+    private double CodeSide => _doc.Round ? Math.Round(_doc.Place.Height, 2) : Math.Min(_doc.Width - 1, 11);
+    private double CodeLeft => Math.Round(_doc.Place.X, 2);
 
     private void OnAddText(object s, RoutedEventArgs e)
     {
+        if (_doc.Round)
+        {
+            var p = _doc.Place;
+            Add(new() { Kind = ElementKind.Text, Text = "Text", X = CodeLeft, Y = Math.Round(p.Y + p.Height / 4, 2), Width = CodeSide, Height = Math.Round(p.Height / 2, 2) });
+            return;
+        }
         var w = Math.Round(_doc.DesignLength / 2, 2);
         var h = Math.Round(_doc.Width / 2, 2);
         Add(new() { Kind = ElementKind.Text, Text = "Text", X = w / 2, Y = h / 2, Width = w, Height = h });
     }
 
     private void OnAddQr(object s, RoutedEventArgs e) =>
-        Add(new() { Kind = ElementKind.QrCode, Text = "https://", X = 1, Y = (_doc.Width - CodeSide) / 2, Width = CodeSide, Height = CodeSide }, makeRoom: true);
+        Add(new() { Kind = ElementKind.QrCode, Text = "https://", X = CodeLeft, Y = (_doc.Width - CodeSide) / 2, Width = CodeSide, Height = CodeSide }, makeRoom: true);
 
     private void OnAddBarcode(object s, RoutedEventArgs e) =>
-        Add(new() { Kind = ElementKind.Barcode, Text = "12345", X = 1, Y = (_doc.Width - CodeSide) / 2, Width = _doc.DesignLength - 2, Height = CodeSide });
+        Add(new() { Kind = ElementKind.Barcode, Text = "12345", X = CodeLeft, Y = (_doc.Width - CodeSide) / 2, Width = Math.Round(_doc.Place.Width, 2), Height = CodeSide });
 
     private void OnAddImage(object s, RoutedEventArgs e)
     {
@@ -351,8 +358,8 @@ public partial class MainWindow : Window
             var bytes = File.ReadAllBytes(path);
             var image = LabelRenderer.LoadImage(bytes);
             var h = CodeSide;
-            var w = Math.Min(_doc.DesignLength - 2, h * image.PixelWidth / image.PixelHeight);
-            Add(new() { Kind = ElementKind.Image, Image = bytes, X = 1, Y = Math.Round((_doc.Width - h) / 2, 2), Width = Math.Max(2, Math.Round(w, 2)), Height = h }, makeRoom: true);
+            var w = Math.Min(_doc.Place.Width, h * image.PixelWidth / image.PixelHeight);
+            Add(new() { Kind = ElementKind.Image, Image = bytes, X = CodeLeft, Y = Math.Round((_doc.Width - h) / 2, 2), Width = Math.Max(2, Math.Round(w, 2)), Height = h }, makeRoom: true);
         }
         catch (Exception e) when (e is not OutOfMemoryException) { Say("That file couldn't be opened as a picture.", true); }
     }

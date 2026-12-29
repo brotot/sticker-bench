@@ -6,7 +6,7 @@ Run `dist\LabelMaker.exe`. It finds the printer by itself; pairing in Windows is
 
 - Text that sizes itself to its box, QR codes, Code 128 barcodes and pictures
 - The preview shows the exact dots that will print
-- Recognizes the loaded roll and sets the label size, including folding cable labels (same design on both sides, or a different one on each)
+- Recognizes the loaded roll and sets the label size, including folding cable labels folding tags, jewelry tags and pairs of round stickers (same design on both sides, or a different one on each)
 - Copies, darkness, battery level and labels left on the roll
 - Labels save as `.label` files (JSON, pictures included)
 
@@ -14,7 +14,7 @@ The D11 prints the middle 12 mm of a label. Wider labels show the unprinted edge
 
 ## Roll detection
 
-The roll's chip holds a product code, not a size. The first time a new code is seen, the app looks up its size in NIIMBOT's online catalogue. Only the product code is sent. Answers are kept in `%APPDATA%\Label Maker\rolls.json`, so known rolls work offline. The chip's capacity is 6/5 of the real label count.
+The roll's chip holds a product code, not a size. The rolls NIIMBOT lists for the D11 are built in (`src/Labels/d11-rolls.json`, collected 2026-12-29). For any other code, the app looks up the size in NIIMBOT's online catalogue the first time it's seen. Only the product code is sent. Answers are kept in `%APPDATA%\Label Maker\rolls.json`, so known rolls work offline. The chip's capacity is 6/5 of the real label count.
 
 ## Develop
 

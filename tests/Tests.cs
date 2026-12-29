@@ -222,6 +222,8 @@ public class LabelTests
         return d;
     }
 
+    private static double Far(double x, double y) => Math.Sqrt(x * x + y * y);
+
     private static string? Scan(Bitmap1 b)
     {
         const int quiet = 40;
@@ -290,6 +292,41 @@ public class LabelTests
         Assert.Equal(2, d.Elements.Count);
         var apart = LabelRenderer.Render(d, 8).Dots;
         for (var y = 0; y < 100; y++) for (var x = 0; x < 592; x++) Assert.Equal(same[x, y], apart[x, y]);
+        d.SetSameOnBothSides(true);
+        Assert.Single(d.Elements);
+    });
+
+    [Fact]
+    public void Round_pairs_print_centred_in_each_circle_and_nowhere_else() => Sta(() =>
+    {
+        var before = new LabelElement { Kind = ElementKind.Text, Text = "Label printer\nUSB charger", X = 1, Y = 1, Width = 38, Height = 10 };
+        var d = Doc(before);
+        d.Resize(new(28, 14, Spot: 13.5));
+        Assert.True(d.Repeats);
+        foreach (var (x, y) in new[] { (before.X, before.Y), (before.X + before.Width, before.Y + before.Height) })
+            Assert.True(Far(x - 6.75, y - 7) <= 6.75);
+        (before.X, before.Y, before.Width, before.Height) = (0, 0, 13.5, 14); // spills past the circle
+        var same = LabelRenderer.Render(d, 8).Dots;
+        Assert.Equal((224, 112), (same.Width, same.Height));
+        var ink = 0;
+        for (var y = 0; y < 112; y++)
+            for (var x = 0; x < 224; x++)
+            {
+                if (!same[x, y]) continue;
+                ink++;
+                Assert.True(Far(x + 0.5 - (x < 112 ? 54 : 170), y + 0.5 - 56) <= 54);
+                Assert.True(same[x < 112 ? x + 116 : x - 116, y]);
+            }
+        Assert.True(ink > 100);
+
+        d.SetSameOnBothSides(false);
+        Assert.Equal(2, d.Elements.Count);
+        var apart = LabelRenderer.Render(d, 8).Dots;
+        for (var y = 0; y < 112; y++) for (var x = 0; x < 224; x++) Assert.Equal(same[x, y], apart[x, y]);
+        Assert.Equal(d.ToJson(), LabelDocument.FromJson(d.ToJson()).ToJson());
+
+        d.Resize(new(74, 12.5, true, 35)); // separate sides stay on their own side
+        Assert.Equal(37, d.Elements[1].X - d.Elements[0].X, 1);
         d.SetSameOnBothSides(true);
         Assert.Single(d.Elements);
     });

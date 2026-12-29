@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows;
 
 namespace LabelMaker.Labels;
 
@@ -60,7 +61,7 @@ public sealed class LabelDocument : Observable
 {
     public const double MinLength = 10, MaxLength = 200, MinWidth = 6, MaxWidth = 15;
 
-    private double _length = 40, _width = 12, _tail;
+    private double _length = 40, _width = 12, _tail, _spot, _side;
     private bool _folded, _sameOnBothSides = true;
 
     /// <summary>Millimetres along the feed direction (the long side, read left to right).</summary>
@@ -71,25 +72,57 @@ public sealed class LabelDocument : Observable
     public bool Folded { get => _folded; set => Set(ref _folded, value); }
     /// <summary>Millimetres of unprinted tail after the label.</summary>
     public double Tail { get => _tail; set => Set(ref _tail, Limit(value, 0, 200, 0)); }
-    /// <summary>On folded labels, design the first side only and print it on both.</summary>
+    /// <summary>Diameter of each sticker on a pair of round ones, which sit at the two ends of the length; 0 for other labels.</summary>
+    public double Spot { get => _spot; set => Set(ref _spot, Limit(value, 0, MaxWidth, 0)); }
+    /// <summary>Length of each end on jewelry tags, which have a thin strip between two ends; 0 for other labels.</summary>
+    public double Side { get => _side; set => Set(ref _side, Limit(value, 0, MaxLength, 0)); }
+    /// <summary>On labels with two sides, design the first side only and print it on both.</summary>
     public bool SameOnBothSides { get => _sameOnBothSides; set => Set(ref _sameOnBothSides, value); }
     public ObservableCollection<LabelElement> Elements { get; init; } = [];
 
-    [JsonIgnore] public bool Repeats => Folded && SameOnBothSides;
+    [JsonIgnore] public bool Round => Spot > 0 && Spot <= Length / 2 && Spot <= Width;
+    [JsonIgnore] public bool Strip => !Round && Side > 0 && Side < Length / 2;
+    /// <summary>Two folding sides, two ends or two round stickers.</summary>
+    [JsonIgnore] public bool Paired => Folded || Round || Strip;
+    [JsonIgnore] public bool Repeats => Paired && SameOnBothSides;
+    [JsonIgnore] public double SideLength => Round ? Spot : Strip ? Side : Length / 2;
+    /// <summary>Where the second side starts.</summary>
+    [JsonIgnore] public double SecondSide => Length - SideLength;
     /// <summary>The length items can be placed on: one side when both sides are the same.</summary>
-    [JsonIgnore] public double DesignLength => Repeats ? Length / 2 : Length;
-    [JsonIgnore] public LabelSize Size => new(Length, Width, Folded, Tail);
+    [JsonIgnore] public double DesignLength => Repeats ? SideLength : Length;
+    [JsonIgnore] public LabelSize Size => new(Length, Width, Folded, Tail, Spot, Side);
+    /// <summary>A good place for a new item: the largest square inside a round sticker, or the label less a small margin.</summary>
+    [JsonIgnore] public Rect Place => Round ? Inside(0) : new(1, 1, DesignLength - 2, Width - 2);
+
+    private Rect Inside(double start)
+    {
+        if (!Round) return new(0, 0, DesignLength, Width);
+        var side = Spot / Math.Sqrt(2);
+        return new(start + (Spot - side) / 2, (Width - side) / 2, side, side);
+    }
+
+    /// <summary>The area an item is laid out in, so it can be carried over to another label shape.</summary>
+    private Rect Area(bool second) => Repeats || !Paired ? Inside(0)
+        : Round ? Inside(second ? SecondSide : 0)
+        : new(second ? SecondSide : 0, 0, SideLength, Width);
 
     /// <summary>Changes the label and scales its items to keep the layout.</summary>
     public void Resize(LabelSize size)
     {
-        double oldL = DesignLength, oldW = Width;
-        (Length, Width, Folded, Tail) = (size.Length, size.Width, size.Folded, size.Tail);
-        double fx = DesignLength / oldL, fy = Width / oldW;
-        if (fx == 1 && fy == 1) return;
+        if (size == Size) return;
+        var middle = Length / 2;
+        var wasPaired = Paired;
+        Rect whole = new(0, 0, Length, Width), first = Area(false), other = Area(true);
+        (Length, Width, Folded, Tail, Spot, Side) = (size.Length, size.Width, size.Folded, size.Tail, size.Spot, size.Side);
+        if (!wasPaired) SameOnBothSides = true;
+        var apart = wasPaired && !SameOnBothSides; // each side has its own items
         foreach (var e in Elements)
         {
-            (e.X, e.Y) = (Math.Round(e.X * fx, 2), Math.Round(e.Y * fy, 2));
+            var second = apart && e.X + e.Width / 2 >= middle;
+            var from = apart && !Paired ? whole : second ? other : first;
+            var to = Area(second);
+            double fx = to.Width / from.Width, fy = to.Height / from.Height;
+            (e.X, e.Y) = (Math.Round(to.X + (e.X - from.X) * fx, 2), Math.Round(to.Y + (e.Y - from.Y) * fy, 2));
             (e.Width, e.Height) = (Math.Round(e.Width * fx, 2), Math.Round(e.Height * fy, 2));
             if (e.Kind != ElementKind.QrCode) continue;
             // Codes are square, so a stretched box would only waste space.
@@ -111,7 +144,7 @@ public sealed class LabelDocument : Observable
             foreach (var e in Elements.ToList())
             {
                 var copy = e.Copy();
-                copy.X = Math.Round(e.X + half, 2);
+                copy.X = Math.Round(e.X + SecondSide, 2);
                 Elements.Add(copy);
             }
         }

@@ -80,8 +80,24 @@ public sealed class LabelCanvas : FrameworkElement
             var tail = new Rect(label.Right - 6, label.Y + label.Height * 0.25, _doc.Tail * s + 6, label.Height * 0.5);
             dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(110, 200, 200, 200)), null, tail, 4, 4);
         }
-        dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromArgb(90, 128, 128, 128)), 1), label, 6, 6);
-        dc.PushClip(new RectangleGeometry(label, 6, 6));
+        var outline = new Pen(new SolidColorBrush(Color.FromArgb(90, 128, 128, 128)), 1);
+        Geometry shape = new RectangleGeometry(label, 6, 6);
+        if (_doc.Round)
+        {
+            dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(50, 160, 160, 160)), outline, shape); // the backing
+            var r = _doc.Spot / 2 * s;
+            var cy = label.Y + label.Height / 2;
+            shape = new GeometryGroup { Children = { new EllipseGeometry(new(label.X + r, cy), r, r), new EllipseGeometry(new(label.Right - r, cy), r, r) } };
+        }
+        else if (_doc.Strip)
+        {
+            var side = _doc.Side * s;
+            shape = Geometry.Combine(new RectangleGeometry(new(label.X, label.Y, side, label.Height), 6, 6),
+                new RectangleGeometry(new(label.Right - side, label.Y, side, label.Height), 6, 6), GeometryCombineMode.Union, null);
+            shape = Geometry.Combine(shape, new RectangleGeometry(new(label.X + side - 6, label.Y + label.Height / 3, label.Width - 2 * side + 12, label.Height / 3)), GeometryCombineMode.Union, null);
+        }
+        dc.DrawGeometry(Brushes.White, outline, shape);
+        dc.PushClip(shape);
         dc.DrawImage(_image, label);
         var edge = (_doc.Width - _headMm) / 2 * s;
         if (edge > 0.5 * s)
