@@ -1,0 +1,118 @@
+<Window x:Class="LabelMaker.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:LabelMaker.Labels"
+        Title="Label Maker" Width="1080" Height="660" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="OnDrop" Icon="app.ico">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Vis" />
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,14,0,5" />
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="12,6" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="290" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Grid.ColumnSpan="2" Margin="14,12" LastChildFill="False">
+            <Button Style="{StaticResource Tool}" Content="New" Click="OnNew" ToolTip="Ctrl+N" />
+            <Button Style="{StaticResource Tool}" Content="Open" Click="OnOpen" ToolTip="Ctrl+O" />
+            <Button Style="{StaticResource Tool}" Content="Save" Click="OnSave" ToolTip="Ctrl+S" Margin="0,0,22,0" />
+            <Button Style="{StaticResource Tool}" Content="Add text" Click="OnAddText" />
+            <Button Style="{StaticResource Tool}" Content="Add QR code" Click="OnAddQr" />
+            <Button Style="{StaticResource Tool}" Content="Add barcode" Click="OnAddBarcode" />
+            <Button Style="{StaticResource Tool}" Content="Add picture" Click="OnAddImage" />
+            <Button x:Name="ConnectButton" DockPanel.Dock="Right" Padding="12,6" Content="Connect" Click="OnConnect" />
+            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock x:Name="PrinterText" Text="No printer connected" TextAlignment="Right" />
+                <TextBlock x:Name="RollText" FontSize="11" Opacity="0.7" TextAlignment="Right" Visibility="Collapsed" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Margin="14,0,0,0" CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <l:LabelCanvas x:Name="Canvas" AutomationProperties.Name="Label preview" />
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="18,0,18,0">
+            <StackPanel>
+                <TextBlock Text="Label size" FontWeight="SemiBold" Margin="0,2,0,8" />
+                <ComboBox x:Name="SizeBox" SelectionChanged="OnSizePicked" HorizontalAlignment="Stretch" AutomationProperties.Name="Label size" />
+                <Grid x:Name="CustomSize" Margin="0,8,0,0" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Length (mm)" FontSize="12" Opacity="0.75" Margin="0,0,0,4" />
+                        <TextBox x:Name="LengthBox" LostFocus="OnCustomSize" KeyDown="OnCustomSizeKey" AutomationProperties.Name="Length in millimetres" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Width (mm)" FontSize="12" Opacity="0.75" Margin="0,0,0,4" />
+                        <TextBox x:Name="WidthBox" LostFocus="OnCustomSize" KeyDown="OnCustomSizeKey" AutomationProperties.Name="Width in millimetres" />
+                    </StackPanel>
+                </Grid>
+                <CheckBox x:Name="BothSidesBox" Content="Print the same on both sides" Margin="0,10,0,0" Visibility="Collapsed" Click="OnBothSides" />
+                <StackPanel x:Name="MismatchPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="MismatchText" TextWrapping="Wrap" />
+                    <Button Content="Match the loaded roll" Click="OnMatchRoll" Margin="0,8,0,0" />
+                </StackPanel>
+                <TextBlock x:Name="EdgeNote" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,8,0,0" Visibility="Collapsed"
+                           Text="The printer covers the middle 12 mm. The shaded edges won't print." />
+                <Separator Margin="0,16,0,14" />
+
+                <TextBlock x:Name="NothingSelected" TextWrapping="Wrap" Opacity="0.75" Text="Select an item on the label to edit it." />
+                <StackPanel x:Name="Properties">
+                    <TextBlock x:Name="KindText" FontWeight="SemiBold" />
+                    <StackPanel x:Name="ValuePanel">
+                        <TextBox x:Name="ValueBox" Margin="0,8,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150"
+                                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Contents"
+                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <TextBlock x:Name="ProblemText" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <StackPanel x:Name="FontPanel">
+                        <TextBlock Style="{StaticResource Caption}" Text="Font" />
+                        <ComboBox x:Name="FontBox" SelectedItem="{Binding Font}" HorizontalAlignment="Stretch" AutomationProperties.Name="Font" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <ToggleButton Content="Bold" FontWeight="Bold" IsChecked="{Binding Bold}" Margin="0,0,6,0" />
+                            <ToggleButton Content="Italic" FontStyle="Italic" IsChecked="{Binding Italic}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="Alignment" />
+                        <ComboBox x:Name="AlignBox" SelectedItem="{Binding Align}" HorizontalAlignment="Stretch" AutomationProperties.Name="Alignment" />
+                        <CheckBox x:Name="FitBox" Content="Size text to fill its box" IsChecked="{Binding FitText}" Margin="0,12,0,0" />
+                        <StackPanel x:Name="FontSizePanel">
+                            <TextBlock Style="{StaticResource Caption}" Text="Text size (points)" />
+                            <TextBox Text="{Binding FontSize, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Text size in points" />
+                        </StackPanel>
+                    </StackPanel>
+                    <CheckBox x:Name="ShowTextBox" Content="Print the value underneath" IsChecked="{Binding ShowText}" Margin="0,12,0,0" />
+                    <CheckBox x:Name="DitherBox" Content="Shade like a photo" IsChecked="{Binding Dither}" Margin="0,12,0,0"
+                              ToolTip="Turn off for logos and line drawings" />
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,12">
+                        <Button Content="Duplicate" Click="OnDuplicate" Margin="0,0,6,0" ToolTip="Ctrl+D" />
+                        <Button Content="Delete" Click="OnDelete" ToolTip="Delete" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="14,12">
+            <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="Print" Click="OnPrint" MinWidth="120" Padding="18,8"
+                    Style="{DynamicResource AccentButtonStyle}" ToolTip="Ctrl+P" />
+            <ComboBox x:Name="DensityBox" DockPanel.Dock="Right" MinWidth="110" Margin="0,0,14,0" VerticalAlignment="Center"
+                      SelectionChanged="OnDensity" AutomationProperties.Name="Darkness" />
+            <TextBlock DockPanel.Dock="Right" Text="Darkness" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox x:Name="CopiesBox" DockPanel.Dock="Right" Text="1" Width="56" Margin="0,0,18,0" VerticalAlignment="Center" AutomationProperties.Name="Copies" />
+            <TextBlock DockPanel.Dock="Right" Text="Copies" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,18,0" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</Window>
