@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 
-namespace LabelMaker.Printer;
+namespace StickerBench.Printer;
 
 public interface ITransport : IAsyncDisposable
 {

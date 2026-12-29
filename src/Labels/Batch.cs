@@ -1,4 +1,4 @@
-namespace LabelMaker.Labels;
+namespace StickerBench.Labels;
 
 public static class Batch
 {

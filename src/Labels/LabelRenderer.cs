@@ -3,14 +3,14 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using LabelMaker.Printer;
+using StickerBench.Printer;
 using ZXing;
 using ZXing.Common;
 using ZXing.OneD;
 using ZXing.QrCode;
 using ZXing.QrCode.Internal;
 
-namespace LabelMaker.Labels;
+namespace StickerBench.Labels;
 
 public sealed record RenderedLabel(Bitmap1 Dots, IReadOnlyDictionary<LabelElement, string> Problems);
 

@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 
-namespace LabelMaker.Labels;
+namespace StickerBench.Labels;
 
 /// <summary>A label's shape. Folded labels have two equal sides along their length; the tail wraps a cable and isn't printed.
 /// Spot is the diameter of each sticker on a pair of round ones, and Pitch the distance between their centres.

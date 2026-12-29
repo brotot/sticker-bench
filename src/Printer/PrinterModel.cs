@@ -1,4 +1,4 @@
-namespace LabelMaker.Printer;
+namespace StickerBench.Printer;
 
 /// <summary>Which command sequence a printer expects. Firmware generations differ.</summary>
 public enum PrintSequence { D11V1, D110, B1, V4 }

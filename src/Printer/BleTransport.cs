@@ -7,7 +7,7 @@ using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Radios;
 
-namespace LabelMaker.Printer;
+namespace StickerBench.Printer;
 
 public sealed record FoundPrinter(string Name, ulong Address);
 

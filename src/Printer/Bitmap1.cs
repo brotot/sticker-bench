@@ -1,4 +1,4 @@
-namespace LabelMaker.Printer;
+namespace StickerBench.Printer;
 
 /// <summary>A black-and-white image; true is a printed dot.</summary>
 public sealed class Bitmap1(int width, int height)

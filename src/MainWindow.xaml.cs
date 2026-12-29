@@ -7,11 +7,11 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using LabelMaker.Labels;
-using LabelMaker.Printer;
+using StickerBench.Labels;
+using StickerBench.Printer;
 using Microsoft.Win32;
 
-namespace LabelMaker;
+namespace StickerBench;
 
 public partial class MainWindow : Window
 {
@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         AlignBox.ItemsSource = Enum.GetValues<HorizontalAlign>();
         ShowDensities(PrinterModel.D11);
         _loading = false;
+        VersionButton.Content = $"Version {Changelog.Version}";
 
         Canvas.SelectionChanged += ShowSelection;
         Canvas.EditRequested += () => { if (ValuePanel.IsVisible) { ValueBox.Focus(); ValueBox.SelectAll(); } };
@@ -167,14 +168,14 @@ public partial class MainWindow : Window
     }
 
     private void UpdateTitle() =>
-        Title = $"{(_path is null ? "Untitled label" : Path.GetFileNameWithoutExtension(_path))}{(_snapshot != _savedAs ? " (unsaved)" : "")} - Label Maker";
+        Title = $"{(_path is null ? "Untitled label" : Path.GetFileNameWithoutExtension(_path))}{(_snapshot != _savedAs ? " (unsaved)" : "")} - Sticker Bench";
 
     /// <summary>Returns false when the user wants to stay with the current label.</summary>
     private bool OfferToSave()
     {
         CommitUndo();
         if (_snapshot == _savedAs) return true;
-        return MessageBox.Show(this, "Save changes to this label?", "Label Maker", MessageBoxButton.YesNoCancel) switch
+        return MessageBox.Show(this, "Save changes to this label?", "Sticker Bench", MessageBoxButton.YesNoCancel) switch
         {
             MessageBoxResult.Yes => Save(),
             MessageBoxResult.No => true,
@@ -575,6 +576,8 @@ public partial class MainWindow : Window
         catch (Exception ex) { Say(ex is PrinterException ? ex.Message : $"Couldn't print: {ex.Message}", true); }
         finally { SetBusy(false); ShowPrinter(); }
     }
+
+    private void OnVersion(object s, RoutedEventArgs e) => new ChangelogWindow { Owner = this }.ShowDialog();
 
     protected override void OnClosing(CancelEventArgs e)
     {

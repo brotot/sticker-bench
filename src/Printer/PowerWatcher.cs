@@ -1,4 +1,4 @@
-namespace LabelMaker.Printer;
+namespace StickerBench.Printer;
 
 /// <summary>
 /// Tells from the battery voltage when the charger is connected or removed, because the D11 has no known signal for it.

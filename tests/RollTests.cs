@@ -1,10 +1,10 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using LabelMaker.Labels;
+using StickerBench.Labels;
 using Xunit;
 
-namespace LabelMaker.Tests;
+namespace StickerBench.Tests;
 
 public class RollTests
 {

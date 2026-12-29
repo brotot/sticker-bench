@@ -4,10 +4,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using LabelMaker.Labels;
+using StickerBench.Labels;
 using Microsoft.Win32;
 
-namespace LabelMaker;
+namespace StickerBench;
 
 /// <summary>Printing one label per spreadsheet row.</summary>
 public partial class MainWindow
@@ -188,7 +188,7 @@ public partial class MainWindow
             RowList.ScrollIntoView(row);
         }
         return bad == 0 || MessageBox.Show(this, $"{bad} of {rows.Count} rows {(bad == 1 ? "has" : "have")} a problem. The first is row {RowNumber()}:\n\n{first}\n\nPrint anyway?",
-            "Label Maker", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            "Sticker Bench", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
         int RowNumber() => (RowList.SelectedItem as DataRow)?.Number ?? 0;
     }

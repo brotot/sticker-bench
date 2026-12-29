@@ -1,7 +1,7 @@
-using LabelMaker.Printer;
+using StickerBench.Printer;
 using Xunit;
 
-namespace LabelMaker.Tests;
+namespace StickerBench.Tests;
 
 public class PowerTests
 {

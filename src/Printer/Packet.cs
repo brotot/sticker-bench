@@ -1,4 +1,4 @@
-namespace LabelMaker.Printer;
+namespace StickerBench.Printer;
 
 /// <summary>One NIIMBOT frame: 55 55 | command | length | data | xor checksum | AA AA.</summary>
 public sealed record Packet(byte Command, byte[] Data)

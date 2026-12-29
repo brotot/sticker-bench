@@ -7,7 +7,7 @@ using ExcelDataReader;
 using ExcelDataReader.Exceptions;
 using ExcelNumberFormat;
 
-namespace LabelMaker.Labels;
+namespace StickerBench.Labels;
 
 /// <summary>One spreadsheet row, which becomes one label.</summary>
 public sealed class DataRow(int number, IReadOnlyDictionary<string, string> values, string title) : Observable

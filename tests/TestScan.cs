@@ -1,6 +1,6 @@
-using LabelMaker.Printer;
+using StickerBench.Printer;
 
-namespace LabelMaker.Tests;
+namespace StickerBench.Tests;
 
 static class TestScan
 {

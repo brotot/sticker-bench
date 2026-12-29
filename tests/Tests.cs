@@ -1,9 +1,9 @@
 using System.IO;
-using LabelMaker.Labels;
-using LabelMaker.Printer;
+using StickerBench.Labels;
+using StickerBench.Printer;
 using Xunit;
 
-namespace LabelMaker.Tests;
+namespace StickerBench.Tests;
 
 public class PacketTests
 {

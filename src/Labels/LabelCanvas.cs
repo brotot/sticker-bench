@@ -2,9 +2,9 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using LabelMaker.Printer;
+using StickerBench.Printer;
 
-namespace LabelMaker.Labels;
+namespace StickerBench.Labels;
 
 /// <summary>Shows the label dot for dot and lets items be moved and resized.</summary>
 public sealed class LabelCanvas : FrameworkElement
