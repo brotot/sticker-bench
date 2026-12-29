@@ -8,7 +8,7 @@ Run `dist\LabelMaker.exe`. It finds the printer by itself; pairing in Windows is
 - The preview shows the exact dots that will print
 - Recognizes the loaded roll and sets the label size, including folding cable labels, folding tags, jewelry tags and pairs of round stickers (same design on both sides, or a different one on each)
 - Prints one label per row of an Excel or CSV file (see below)
-- Copies, darkness, battery level and labels left on the roll
+- Copies, darkness, battery level, charger (D11 only) and labels left on the roll
 - Labels save as `.label` files (JSON, pictures included)
 
 The D11 prints the middle 12 mm of a label. Wider labels show the unprinted edges shaded.

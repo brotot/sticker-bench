@@ -9,7 +9,11 @@ public interface ITransport : IAsyncDisposable
     Task SendAsync(byte[] data);
 }
 
-public sealed record PrinterState(PrinterModel Model, string Serial, int? BatteryPercent, RollInfo? Roll);
+public sealed record PrinterState(PrinterModel Model, string Serial, int? BatteryPercent, RollInfo? Roll)
+{
+    /// <summary>Null when it isn't known. See <see cref="PowerWatcher"/>.</summary>
+    public bool? PluggedIn { get; init; }
+}
 
 /// <summary>What the chip in a label roll says.</summary>
 public sealed record RollInfo(string Code, int Total, int Used, byte LabelType)
@@ -24,6 +28,7 @@ public sealed class NiimbotClient : IAsyncDisposable
     private readonly Channel<Packet> _inbox = Channel.CreateUnbounded<Packet>();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _closed = new();
+    private readonly PowerWatcher _power = new();
     private int _lastPageIndex;
 
     public PrinterState? State { get; private set; }
@@ -89,8 +94,21 @@ public sealed class NiimbotClient : IAsyncDisposable
     /// <summary>Updates battery and roll information. Skipped while a print is running.</summary>
     public async Task RefreshAsync()
     {
-        if (State is null || !await _gate.WaitAsync(0)) return;
+        if (State is null || !await _gate.WaitAsync(ReplyTimeout)) return;
         try { await RefreshCoreAsync(); }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>Checks whether the charger was connected or removed. Only the D11's voltage reading is known.</summary>
+    public async Task RefreshPowerAsync()
+    {
+        if (State?.Model.Name != PrinterModel.D11.Name || !await _gate.WaitAsync(0)) return;
+        try
+        {
+            if (await TryRequestAsync(Cmd.Heartbeat, [1]) is { Command: 0xDD, Data.Length: 10 } status && U16(status.Data, 0) is > 5000 and < 10000 and var millivolts)
+                _power.Add(DateTime.UtcNow, millivolts);
+            State = State with { PluggedIn = _power.PluggedIn };
+        }
         finally { _gate.Release(); }
     }
 
@@ -174,6 +192,7 @@ public sealed class NiimbotClient : IAsyncDisposable
             {
                 try { await EndPrintAsync(TimeSpan.FromSeconds(1)); } catch (Exception e) when (e is PrinterException or TimeoutException) { }
             }
+            _power.Printed(DateTime.UtcNow);
             _gate.Release();
         }
     }

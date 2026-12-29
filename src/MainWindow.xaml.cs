@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly DispatcherTimer _powerTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly Stack<string> _undo = new(), _redo = new();
     private LabelDocument _doc = new();
     private string _snapshot = "", _savedAs = "";
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
         FitBox.Unchecked += (_, _) => FontSizePanel.Visibility = Visibility.Visible;
         _undoTimer.Tick += (_, _) => CommitUndo();
         _refreshTimer.Tick += async (_, _) => await RefreshPrinterAsync();
+        _powerTimer.Tick += async (_, _) => await RefreshPowerAsync();
 
         LabelDocument doc;
         try { doc = _settings.LastLabel is { } json ? LabelDocument.FromJson(json) : LabelDocument.Starter(); }
@@ -461,6 +463,7 @@ public partial class MainWindow : Window
             ShowPrinter();
             Redraw();
             _refreshTimer.Start();
+            _powerTimer.Start();
             await CheckRollAsync();
             return true;
         }
@@ -491,6 +494,7 @@ public partial class MainWindow : Window
     private async Task DropPrinterAsync()
     {
         _refreshTimer.Stop();
+        _powerTimer.Stop();
         var old = _printer;
         _printer = null;
         ShowPrinter();
@@ -505,12 +509,23 @@ public partial class MainWindow : Window
         await CheckRollAsync();
     }
 
+    private async Task RefreshPowerAsync()
+    {
+        if (_printer is not { } p || _busy) return;
+        var was = p.State?.PluggedIn;
+        try { await p.RefreshPowerAsync(); } catch (PrinterException) { return; }
+        if (p.State?.PluggedIn == was) return;
+        try { await p.RefreshAsync(); } catch (PrinterException) { return; }
+        ShowPrinter();
+    }
+
     private void ShowPrinter()
     {
         ConnectButton.Content = _printer is null ? "Connect" : "Disconnect";
         var state = _printer?.State;
         PrinterText.Text = state is null ? "No printer connected"
-            : $"{_settings.PrinterName}{(state.BatteryPercent is { } b ? $", battery {b}%" : "")}";
+            : $"{_settings.PrinterName}{(state.BatteryPercent is { } b ? $", battery {b}%" : "")}{state.PluggedIn switch { true => ", plugged in", false => ", on battery", _ => "" }}";
+        PrinterText.ToolTip = state?.PluggedIn is null ? null : "Judged from changes in the battery voltage, because the printer doesn't report its charger.";
         RollText.Text = state?.Roll is { Total: > 0 } r ? $"{r.Left} of {r.Total} labels left" : "";
         RollText.Visibility = RollText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

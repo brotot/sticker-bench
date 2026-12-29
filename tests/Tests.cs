@@ -82,6 +82,7 @@ sealed class FakePrinter : ITransport
     public int ModelId = 512, FailAt = -1, StatusStops = int.MaxValue;
     public byte ErrorCode = 2;
     public byte Connect = 2;
+    public int Millivolts = 8004;
     private readonly PacketReader _in = new();
     private int _copies = 1, _polls, _ends;
 
@@ -108,6 +109,7 @@ sealed class FakePrinter : ITransport
             case Cmd.PrinterInfo when p.Data[0] == 10: Reply(0x4A, 3); return;
             case Cmd.PrinterInfo: Reply((byte)(0x40 + p.Data[0]), (byte)'S'); return;
             case Cmd.RfidInfo: Reply(0x1B, 0); return;
+            case Cmd.Heartbeat: Reply(0xDD, (byte)(Millivolts >> 8), (byte)Millivolts, 0, 101, 0, 101, 50, 73, 1, 4); return;
             case Cmd.PrintQuantity: _copies = p.Data[0] << 8 | p.Data[1]; Reply(0x16, 1); return;
             case Cmd.PrintStatus:
                 var page = Math.Min(Math.Min(_polls++, _copies), StatusStops);
