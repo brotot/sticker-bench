@@ -17,12 +17,18 @@ public sealed record RenderedLabel(Bitmap1 Dots, IReadOnlyDictionary<LabelElemen
 /// <summary>Draws a label to the exact dots that will be printed. The editor shows this same image.</summary>
 public static class LabelRenderer
 {
-    public static RenderedLabel Render(LabelDocument doc, double dotsPerMm)
+    public static RenderedLabel Render(LabelDocument doc, double dotsPerMm, DataRow? row = null)
     {
         var page = new Bitmap1(Dots(doc.Length, dotsPerMm), Dots(doc.Width, dotsPerMm));
         var problems = new Dictionary<LabelElement, string>();
-        foreach (var e in doc.Elements)
+        foreach (var item in doc.Elements)
         {
+            var e = item;
+            if (row is not null && item.Kind != ElementKind.Image)
+            {
+                e = item.Copy();
+                e.Text = DataSheet.Fill(item.Text, row);
+            }
             int w = Dots(e.Width, dotsPerMm), h = Dots(e.Height, dotsPerMm);
             int left = (int)Math.Round(e.X * dotsPerMm), top = (int)Math.Round(e.Y * dotsPerMm);
             string? problem = null;
@@ -33,7 +39,7 @@ public static class LabelRenderer
                 ElementKind.Barcode => DrawBarcode(e, w, h, dotsPerMm, out problem),
                 _ => DrawImage(e, w, h, out problem),
             };
-            if (problem is not null) problems[e] = problem;
+            if (problem is not null) problems[item] = problem;
             if (dots is not null) Stamp(page, dots, left, top);
         }
         if (doc.Repeats)

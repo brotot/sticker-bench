@@ -48,11 +48,11 @@ public sealed class LabelCanvas : FrameworkElement
     public string? SelectedProblem => _selected is not null && _rendered?.Problems.TryGetValue(_selected, out var p) == true ? p : null;
     public RenderedLabel? Rendered => _rendered;
 
-    public void Show(LabelDocument doc, PrinterModel model)
+    public void Show(LabelDocument doc, PrinterModel model, DataRow? row = null)
     {
         _doc = doc;
         _headMm = model.HeadDots / model.DotsPerMm;
-        _rendered = LabelRenderer.Render(doc, model.DotsPerMm);
+        _rendered = LabelRenderer.Render(doc, model.DotsPerMm, row);
         var d = _rendered.Dots;
         var px = new byte[d.Width * d.Height];
         for (var i = 0; i < px.Length; i++) px[i] = d[i % d.Width, i / d.Width] ? (byte)0 : (byte)255;

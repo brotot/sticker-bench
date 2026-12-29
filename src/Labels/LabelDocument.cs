@@ -62,6 +62,7 @@ public sealed class LabelDocument : Observable
     public const double MinLength = 10, MaxLength = 200, MinWidth = 6, MaxWidth = 15;
 
     private double _length = 40, _width = 12, _tail, _spot, _pitch, _side;
+    private string? _dataFile;
     private bool _folded, _sameOnBothSides = true;
 
     /// <summary>Millimetres along the feed direction (the long side, read left to right).</summary>
@@ -80,6 +81,8 @@ public sealed class LabelDocument : Observable
     public double Side { get => _side; set => Set(ref _side, Limit(value, 0, MaxLength, 0)); }
     /// <summary>On labels with two sides, design the first side only and print it on both.</summary>
     public bool SameOnBothSides { get => _sameOnBothSides; set => Set(ref _sameOnBothSides, value); }
+    /// <summary>A spreadsheet to print one label per row from. Its columns appear in items as {Column}.</summary>
+    public string? DataFile { get => _dataFile; set => Set(ref _dataFile, string.IsNullOrWhiteSpace(value) ? null : value); }
     public ObservableCollection<LabelElement> Elements { get; init; } = [];
 
     [JsonIgnore] public bool Round => Spot > 0 && Spot <= Length / 2 && Spot <= Width && (Pitch == 0 || (Pitch >= Spot && Pitch + Spot <= Length));

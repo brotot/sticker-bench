@@ -76,6 +76,7 @@
                         <TextBox x:Name="ValueBox" Margin="0,8,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150"
                                  VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Contents"
                                  Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button x:Name="InsertHereButton" Content="Insert a column" Click="OnInsertColumn" Margin="0,8,0,0" Visibility="Collapsed" />
                     </StackPanel>
                     <TextBlock x:Name="ProblemText" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                     <StackPanel x:Name="FontPanel">
@@ -101,11 +102,63 @@
                         <Button Content="Delete" Click="OnDelete" ToolTip="Delete" />
                     </StackPanel>
                 </StackPanel>
+
+                <Separator Margin="0,16,0,14" />
+                <TextBlock Text="Print from a spreadsheet" FontWeight="SemiBold" />
+                <TextBlock x:Name="DataHint" TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0"
+                           Text="Prints one label per row. The first row should hold the column names." />
+                <TextBlock x:Name="DataName" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed" />
+                <TextBlock x:Name="DataProblem" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="ChooseDataButton" Content="Choose Excel or CSV file" Click="OnChooseData" Margin="0,0,6,0" />
+                    <Button x:Name="RemoveDataButton" Content="Remove" Click="OnRemoveData" Visibility="Collapsed" />
+                </StackPanel>
+                <StackPanel x:Name="DataPanel" Visibility="Collapsed">
+                    <Button x:Name="InsertColumnButton" Content="Insert a column" Click="OnInsertColumn" Margin="0,8,0,0" />
+                    <TextBlock x:Name="DataUnused" TextWrapping="Wrap" Opacity="0.75" Margin="0,8,0,0"
+                               Text="Insert a column to put its values on the label." />
+                    <CheckBox x:Name="AllRowsBox" Margin="0,10,0,4" Click="OnAllRows" />
+                    <ListBox x:Name="RowList" MaxHeight="230" Padding="0" SelectionChanged="OnRowPicked" PreviewKeyDown="OnRowKey" AutomationProperties.Name="Rows"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Back" CornerRadius="4" Padding="6,0" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                    <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <CheckBox IsChecked="{Binding Ticked}" MinWidth="0" MinHeight="0" Padding="0" Focusable="False" AutomationProperties.Name="{Binding Title}" />
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="{Binding Title}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+                <Border Height="12" />
             </StackPanel>
         </ScrollViewer>
 
         <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="14,12">
-            <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="Print" Click="OnPrint" MinWidth="120" Padding="18,8"
+            <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="Print" Click="OnPrintButton" MinWidth="120" Padding="18,8"
                     Style="{DynamicResource AccentButtonStyle}" ToolTip="Ctrl+P" />
             <ComboBox x:Name="DensityBox" DockPanel.Dock="Right" MinWidth="110" Margin="0,0,14,0" VerticalAlignment="Center"
                       SelectionChanged="OnDensity" AutomationProperties.Name="Darkness" />

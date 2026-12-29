@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         Shortcut(Key.S, ModifierKeys.Control, () => OnSave(this, new()));
         Shortcut(Key.P, ModifierKeys.Control, () => OnPrint(this, new()));
         Shortcut(Key.D, ModifierKeys.Control, () => OnDuplicate(this, new()));
+        Activated += async (_, _) => { if (!_busy) await LoadDataAsync(); }; // picks up edits made in Excel
         Loaded += async (_, _) => await ConnectAsync(quiet: true);
     }
 
@@ -109,6 +110,7 @@ public partial class MainWindow : Window
         ShowSize();
         Redraw();
         ShowSelection();
+        _ = LoadDataAsync();
     }
 
     private void OnElements(object? s, NotifyCollectionChangedEventArgs e)
@@ -132,7 +134,8 @@ public partial class MainWindow : Window
 
     private void Redraw()
     {
-        Canvas.Show(_doc, Model);
+        Canvas.Show(_doc, Model, PreviewRow);
+        ShowPrintButton();
         ProblemText.Text = Canvas.SelectedProblem ?? "";
         ProblemText.Visibility = ProblemText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         EdgeNote.Visibility = _doc.Width > 13 ? Visibility.Visible : Visibility.Collapsed;
@@ -367,7 +370,8 @@ public partial class MainWindow : Window
     private void OnDrop(object s, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return;
-        if (!files[0].EndsWith(".label", StringComparison.OrdinalIgnoreCase)) AddImage(files[0]);
+        if (DataSheet.Extensions.Contains(Path.GetExtension(files[0]).ToLowerInvariant())) UseData(files[0]);
+        else if (!files[0].EndsWith(".label", StringComparison.OrdinalIgnoreCase)) AddImage(files[0]);
         else if (OfferToSave()) OpenFile(files[0]);
     }
 
@@ -417,7 +421,8 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        PrintButton.IsEnabled = ConnectButton.IsEnabled = !busy;
+        ConnectButton.IsEnabled = !busy;
+        ShowPrintButton();
     }
 
     private async void OnConnect(object s, RoutedEventArgs e)
@@ -540,6 +545,13 @@ public partial class MainWindow : Window
                 Say("Different labels are loaded, so the label was resized. Check it, then print again.");
                 return;
             }
+            if (await LoadDataAsync() && PrintsRows)
+            {
+                Say("The spreadsheet changed, so its rows were read again. Check them, then print.");
+                return;
+            }
+            if (_sheet is null && _doc.DataFile is not null) { Say(DataProblem.Text.Length > 0 ? DataProblem.Text : "The spreadsheet is still being read. Try again in a moment.", true); return; }
+            if (PrintsRows) { await PrintRowsAsync(printer, copies); return; }
             var label = LabelRenderer.Render(_doc, Model.DotsPerMm).Dots;
             await printer.PrintAsync(label, copies, DensityBox.SelectedIndex + 1, new Progress<string>(m => { if (_busy) Say(m); }));
             SetBusy(false);
