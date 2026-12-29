@@ -61,7 +61,7 @@ public sealed class LabelDocument : Observable
 {
     public const double MinLength = 10, MaxLength = 200, MinWidth = 6, MaxWidth = 15;
 
-    private double _length = 40, _width = 12, _tail, _spot, _side;
+    private double _length = 40, _width = 12, _tail, _spot, _pitch, _side;
     private bool _folded, _sameOnBothSides = true;
 
     /// <summary>Millimetres along the feed direction (the long side, read left to right).</summary>
@@ -72,25 +72,27 @@ public sealed class LabelDocument : Observable
     public bool Folded { get => _folded; set => Set(ref _folded, value); }
     /// <summary>Millimetres of unprinted tail after the label.</summary>
     public double Tail { get => _tail; set => Set(ref _tail, Limit(value, 0, 200, 0)); }
-    /// <summary>Diameter of each sticker on a pair of round ones, which sit at the two ends of the length; 0 for other labels.</summary>
+    /// <summary>Diameter of each sticker on a pair of round ones, which sit side by side along the length; 0 for other labels.</summary>
     public double Spot { get => _spot; set => Set(ref _spot, Limit(value, 0, MaxWidth, 0)); }
+    /// <summary>Distance between the centres of a pair of round stickers; 0 puts them at the very ends of the label.</summary>
+    public double Pitch { get => _pitch; set => Set(ref _pitch, Limit(value, 0, MaxLength, 0)); }
     /// <summary>Length of each end on jewelry tags, which have a thin strip between two ends; 0 for other labels.</summary>
     public double Side { get => _side; set => Set(ref _side, Limit(value, 0, MaxLength, 0)); }
     /// <summary>On labels with two sides, design the first side only and print it on both.</summary>
     public bool SameOnBothSides { get => _sameOnBothSides; set => Set(ref _sameOnBothSides, value); }
     public ObservableCollection<LabelElement> Elements { get; init; } = [];
 
-    [JsonIgnore] public bool Round => Spot > 0 && Spot <= Length / 2 && Spot <= Width;
+    [JsonIgnore] public bool Round => Spot > 0 && Spot <= Length / 2 && Spot <= Width && (Pitch == 0 || (Pitch >= Spot && Pitch + Spot <= Length));
     [JsonIgnore] public bool Strip => !Round && Side > 0 && Side < Length / 2;
     /// <summary>Two folding sides, two ends or two round stickers.</summary>
     [JsonIgnore] public bool Paired => Folded || Round || Strip;
     [JsonIgnore] public bool Repeats => Paired && SameOnBothSides;
-    [JsonIgnore] public double SideLength => Round ? Spot : Strip ? Side : Length / 2;
+    [JsonIgnore] public double SideLength => Round ? (Pitch > 0 ? Length - Pitch : Spot) : Strip ? Side : Length / 2;
     /// <summary>Where the second side starts.</summary>
     [JsonIgnore] public double SecondSide => Length - SideLength;
     /// <summary>The length items can be placed on: one side when both sides are the same.</summary>
     [JsonIgnore] public double DesignLength => Repeats ? SideLength : Length;
-    [JsonIgnore] public LabelSize Size => new(Length, Width, Folded, Tail, Spot, Side);
+    [JsonIgnore] public LabelSize Size => new(Length, Width, Folded, Tail, Spot, Side, Pitch);
     /// <summary>A good place for a new item: the largest square inside a round sticker, or the label less a small margin.</summary>
     [JsonIgnore] public Rect Place => Round ? Inside(0) : new(1, 1, DesignLength - 2, Width - 2);
 
@@ -98,7 +100,7 @@ public sealed class LabelDocument : Observable
     {
         if (!Round) return new(0, 0, DesignLength, Width);
         var side = Spot / Math.Sqrt(2);
-        return new(start + (Spot - side) / 2, (Width - side) / 2, side, side);
+        return new(start + (SideLength - side) / 2, (Width - side) / 2, side, side);
     }
 
     /// <summary>The area an item is laid out in, so it can be carried over to another label shape.</summary>
@@ -113,7 +115,7 @@ public sealed class LabelDocument : Observable
         var middle = Length / 2;
         var wasPaired = Paired;
         Rect whole = new(0, 0, Length, Width), first = Area(false), other = Area(true);
-        (Length, Width, Folded, Tail, Spot, Side) = (size.Length, size.Width, size.Folded, size.Tail, size.Spot, size.Side);
+        (Length, Width, Folded, Tail, Spot, Side, Pitch) = (size.Length, size.Width, size.Folded, size.Tail, size.Spot, size.Side, size.Pitch);
         if (!wasPaired) SameOnBothSides = true;
         var apart = wasPaired && !SameOnBothSides; // each side has its own items
         foreach (var e in Elements)

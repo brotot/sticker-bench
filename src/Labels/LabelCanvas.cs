@@ -87,7 +87,8 @@ public sealed class LabelCanvas : FrameworkElement
             dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(50, 160, 160, 160)), outline, shape); // the backing
             var r = _doc.Spot / 2 * s;
             var cy = label.Y + label.Height / 2;
-            shape = new GeometryGroup { Children = { new EllipseGeometry(new(label.X + r, cy), r, r), new EllipseGeometry(new(label.Right - r, cy), r, r) } };
+            var cx = _doc.SideLength / 2 * s;
+            shape = new GeometryGroup { Children = { new EllipseGeometry(new(label.X + cx, cy), r, r), new EllipseGeometry(new(label.Right - cx, cy), r, r) } };
         }
         else if (_doc.Strip)
         {

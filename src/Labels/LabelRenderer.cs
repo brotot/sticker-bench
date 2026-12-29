@@ -38,18 +38,18 @@ public static class LabelRenderer
         }
         if (doc.Repeats)
         {
-            int start = (int)(doc.SecondSide * dotsPerMm), side = Math.Min(start, Dots(doc.SideLength, dotsPerMm));
+            int start = (int)Math.Round(doc.SecondSide * dotsPerMm), side = Math.Min(start, Dots(doc.SideLength, dotsPerMm));
             for (var y = 0; y < page.Height; y++)
                 for (var x = side; x < page.Width; x++) page[x, y] = x >= start && x - start < side && page[x - start, y];
         }
         if (doc.Round)
         {
             // Nothing prints on the backing around the stickers.
-            double r = doc.Spot / 2 * dotsPerMm, cy = page.Height / 2.0, right = page.Width - r;
+            double r = doc.Spot / 2 * dotsPerMm, cy = page.Height / 2.0, left = doc.SideLength / 2 * dotsPerMm, right = page.Width - left;
             for (var y = 0; y < page.Height; y++)
                 for (var x = 0; x < page.Width; x++)
                 {
-                    double dx = x + 0.5 - (x < page.Width / 2 ? r : right), dy = y + 0.5 - cy;
+                    double dx = x + 0.5 - (x < page.Width / 2 ? left : right), dy = y + 0.5 - cy;
                     if (dx * dx + dy * dy > r * r) page[x, y] = false;
                 }
         }

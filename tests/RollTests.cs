@@ -29,10 +29,10 @@ public class RollTests
     {
         Assert.Equal(new LabelSize(74, 12.5, true, 35), RollCatalog.Parse(Cable));
         Assert.Equal(new LabelSize(30, 15), RollCatalog.Parse(Plain));
-        Assert.Equal(new LabelSize(28, 14, Spot: 13.5), RollCatalog.Parse(RoundPair));
+        Assert.Equal(LabelSize.RoundPair, RollCatalog.Parse(RoundPair));
         LabelSize? Two(double length, double width, double x1, double x2) =>
             RollCatalog.Parse(System.Text.Json.JsonSerializer.Serialize(new { data = new { isCable = false, width = length, height = width, inputAreas = new[] { new { x = x1 }, new { x = x2 } } } }));
-        Assert.Equal(new LabelSize(28, 14, Spot: 14), Two(28, 14, 3, 17));
+        Assert.Equal(LabelSize.RoundPair, Two(28, 14, 3, 17));
         Assert.Equal(new LabelSize(50, 14, true), Two(50, 14, 5.6, 27));
         Assert.Equal(new LabelSize(75, 12, Side: 25), Two(75, 12, 5.2, 51.4));
         Assert.Equal(new LabelSize(80, 13, Side: 25), Two(80, 13, 1.1, 56));
@@ -88,7 +88,7 @@ public class RollTests
         try
         {
             File.WriteAllText(file, """{"07052201":{"Length":28,"Width":14,"Folded":false,"Tail":0}}""");
-            Assert.Equal(new LabelSize(28, 14, Spot: 13.5), await new RollCatalog(file).FindAsync("07052201"));
+            Assert.Equal(LabelSize.RoundPair, await new RollCatalog(file).FindAsync("07052201"));
         }
         finally { File.Delete(file); }
     }

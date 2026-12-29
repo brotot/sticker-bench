@@ -301,11 +301,11 @@ public class LabelTests
     {
         var before = new LabelElement { Kind = ElementKind.Text, Text = "Label printer\nUSB charger", X = 1, Y = 1, Width = 38, Height = 10 };
         var d = Doc(before);
-        d.Resize(new(28, 14, Spot: 13.5));
+        d.Resize(LabelSize.RoundPair);
         Assert.True(d.Repeats);
         foreach (var (x, y) in new[] { (before.X, before.Y), (before.X + before.Width, before.Y + before.Height) })
-            Assert.True(Far(x - 6.75, y - 7) <= 6.75);
-        (before.X, before.Y, before.Width, before.Height) = (0, 0, 13.5, 14); // spills past the circle
+            Assert.True(Far(x - 7.2, y - 7) <= 6.51);
+        (before.X, before.Y, before.Width, before.Height) = (0, 0, 14.4, 14); // spills past the circle
         var same = LabelRenderer.Render(d, 8).Dots;
         Assert.Equal((224, 112), (same.Width, same.Height));
         var ink = 0;
@@ -314,8 +314,9 @@ public class LabelTests
             {
                 if (!same[x, y]) continue;
                 ink++;
-                Assert.True(Far(x + 0.5 - (x < 112 ? 54 : 170), y + 0.5 - 56) <= 54);
-                Assert.True(same[x < 112 ? x + 116 : x - 116, y]);
+                Assert.True(Far(x + 0.5 - (x < 112 ? 57.6 : 166.4), y + 0.5 - 56) <= 52);
+                var twin = x < 112 ? x + 109 : x - 109; // edge dots may round differently
+                if (Far(twin + 0.5 - (twin < 112 ? 57.6 : 166.4), y + 0.5 - 56) < 51) Assert.True(same[twin, y]);
             }
         Assert.True(ink > 100);
 

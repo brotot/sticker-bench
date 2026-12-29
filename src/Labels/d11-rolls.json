@@ -23,8 +23,7 @@
   {"Size": {"Length": 64, "Width": 12.5, "Folded": true, "Tail": 35}, "Codes": ["08112180", "09282113"]},
   {"Size": {"Length": 74, "Width": 12.5, "Folded": true, "Tail": 35}, "Codes": ["09142158", "092323006", "6971501227491"]},
   {"Size": {"Length": 80, "Width": 13, "Side": 25}, "Codes": ["12142060"]},
-  {"Size": {"Length": 28, "Width": 14, "Spot": 13.5}, "Codes": ["03082161", "04272003", "06082284", "07052201"]},
-  {"Size": {"Length": 28, "Width": 14, "Spot": 14.0}, "Codes": ["12271912"]},
+  {"Size": {"Length": 28, "Width": 14, "Spot": 13, "Pitch": 13.6}, "Codes": ["03082161", "04272003", "06082284", "07052201", "12271912"]},
   {"Size": {"Length": 32, "Width": 14, "Folded": true}, "Codes": ["111225115"]},
   {"Size": {"Length": 50, "Width": 14, "Folded": true}, "Codes": ["11162019", "2019040200001"]},
   {"Size": {"Length": 60, "Width": 14, "Folded": true}, "Codes": ["6971501221697"]}

@@ -7,10 +7,13 @@ using System.Text.Json;
 namespace LabelMaker.Labels;
 
 /// <summary>A label's shape. Folded labels have two equal sides along their length; the tail wraps a cable and isn't printed.
-/// Spot is the diameter of each sticker on a pair of round ones, one at each end of the length.
+/// Spot is the diameter of each sticker on a pair of round ones, and Pitch the distance between their centres.
 /// Side is the length of each end on jewelry tags, which have a thin strip between two ends.</summary>
-public sealed record LabelSize(double Length, double Width, bool Folded = false, double Tail = 0, double Spot = 0, double Side = 0)
+public sealed record LabelSize(double Length, double Width, bool Folded = false, double Tail = 0, double Spot = 0, double Side = 0, double Pitch = 0)
 {
+    /// <summary>Measured on a printed roll (07052201). The catalogue's own spacing of 14.5 mm put text 0.45 mm off centre.</summary>
+    public static readonly LabelSize RoundPair = new(28, 14, Spot: 13, Pitch: 13.6);
+
     public override string ToString() => Spot > 0 ? $"Two round labels, {Spot:0.#} mm" : Folded ? $"{(Tail > 0 ? "Cable label" : "Folding tag")}, {Length / 2:0.#} × {Width:0.#} mm"
         : Side > 0 ? $"Jewelry tag, {Side:0.#} × {Width:0.#} mm ends" : $"{Length:0.#} × {Width:0.#} mm";
 }
@@ -95,7 +98,8 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
             // The catalogue doesn't name shapes, but where the two areas sit tells them apart.
             var apart = Math.Abs(second - first);
             var round = length == 2 * width && apart >= length / 2 - 0.1;
-            if (round) size = size with { Spot = Math.Min(Math.Round((length - apart) * 2) / 2, width) };
+            if (round && (length, width) == (LabelSize.RoundPair.Length, LabelSize.RoundPair.Width)) size = LabelSize.RoundPair;
+            else if (round) size = size with { Spot = Math.Min(Math.Round((length - apart) * 2) / 2, width) };
             else if (apart > 0.6 * length) size = size with { Side = Math.Min(25, Math.Round(length / 3, 1)) };
             else if (apart > 0.4 * length) size = size with { Folded = true };
         }
