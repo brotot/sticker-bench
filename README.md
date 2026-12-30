@@ -217,6 +217,19 @@ dotnet test tests            # run the tests, including a simulated printer
 | `src/Labels` | Label file, drawing, editor canvas, spreadsheets, roll list |
 | `tests` | Tests and the simulated printer |
 
+### On a Mac
+
+The Mac version is in progress and hasn't printed on a real printer yet. It shares the protocol, label files, spreadsheets and tests with the Windows app, and has its own window (Avalonia), drawing and Bluetooth in `mac`. You need macOS 14 or later, Xcode and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+```sh
+mac/build.sh            # makes dist/Sticker Bench.app
+dotnet test mac/tests   # the shared tests, plus the Mac window with a simulated printer
+```
+
+- Open the built app rather than using `dotnet run`: macOS only allows Bluetooth in an app that says why it needs it.
+- The app is signed only for this Mac unless you set `SIGN_AS` to an Apple certificate, so macOS may ask about Bluetooth again after each build, and other people have to allow it under **System Settings > Privacy & Security**.
+- Changes to `src/Printer` or the shared files in `src/Labels` reach both apps. Changes to the window, canvas or drawing need making in both.
+
 <details>
 <summary><b>Making a release</b></summary>
 

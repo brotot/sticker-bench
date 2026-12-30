@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>StickerBench</RootNamespace>
+    <AssemblyName>StickerBench</AssemblyName>
+    <Product>Sticker Bench</Product>
+    <!-- One version for both apps: it's set in the Windows project. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../src/StickerBench.csproj')), '(?&lt;=&lt;Version&gt;)[0-9.]+').Value)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
+    <PackageReference Include="ExcelNumberFormat" Version="1.1.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.10" />
+    <InternalsVisibleTo Include="StickerBench.Mac.Tests" />
+  </ItemGroup>
+  <!-- Shared with the Windows app. Everything that touches the screen or Bluetooth has its own version here. -->
+  <ItemGroup>
+    <Compile Include="../../src/Printer/*.cs" Exclude="../../src/Printer/BleTransport.cs" LinkBase="Shared/Printer" />
+    <Compile Include="../../src/Labels/*.cs" Exclude="../../src/Labels/LabelCanvas.cs;../../src/Labels/LabelRenderer.cs" LinkBase="Shared/Labels" />
+    <Compile Include="../../src/AppSettings.cs;../../src/Changelog.cs;../../src/Updates.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="../../src/Labels/d11-rolls.json" LogicalName="d11-rolls.json" />
+    <EmbeddedResource Include="../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
+  </ItemGroup>
+  <PropertyGroup>
+    <NativeLibrary>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), native/libStickerBenchNative.dylib))</NativeLibrary>
+  </PropertyGroup>
+  <!-- The Swift part, for Bluetooth and for pictures Avalonia can't read. -->
+  <Target Name="BuildNative" BeforeTargets="AssignTargetPaths" Inputs="../native/Bluetooth.swift;../native/build.sh" Outputs="$(NativeLibrary)">
+    <Exec Command="../native/build.sh &quot;$(NativeLibrary)&quot;" />
+  </Target>
+  <ItemGroup>
+    <None Include="$(NativeLibrary)" Link="libStickerBenchNative.dylib" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

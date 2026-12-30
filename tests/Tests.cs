@@ -2,6 +2,7 @@ using System.IO;
 using StickerBench.Labels;
 using StickerBench.Printer;
 using Xunit;
+using static StickerBench.Tests.Drawing;
 
 namespace StickerBench.Tests;
 
@@ -225,16 +226,6 @@ public class ClientTests
 
 public class LabelTests
 {
-    private static void Sta(Action a)
-    {
-        Exception? error = null;
-        var t = new Thread(() => { try { a(); } catch (Exception e) { error = e; } });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-        if (error is not null) throw new Exception(error.Message, error);
-    }
-
     private static LabelDocument Doc(params LabelElement[] e)
     {
         var d = new LabelDocument();

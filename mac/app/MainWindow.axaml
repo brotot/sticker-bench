@@ -1,0 +1,185 @@
+<Window x:Class="StickerBench.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:StickerBench.Labels"
+        xmlns:l0="using:StickerBench"
+        Title="Sticker Bench" Width="1080" Height="660" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterScreen" DragDrop.AllowDrop="True">
+    <Window.Styles>
+        <Style Selector="Button.tool">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="12,6" />
+        </Style>
+        <Style Selector="Button.align">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.align Path">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Fill" Value="{Binding $parent[Button].Foreground}" />
+        </Style>
+        <Style Selector="ListBox#RowList ListBoxItem">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="(AutomationProperties.Name)" Value="{Binding Title, DataType={x:Type l:DataRow}}" />
+        </Style>
+    </Window.Styles>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="290" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Grid.ColumnSpan="2" Margin="14,12" LastChildFill="False">
+            <Button Classes="tool" Content="New" Click="OnNew" ToolTip.Tip="⌘N" />
+            <Button Classes="tool" Content="Open" Click="OnOpen" ToolTip.Tip="⌘O" />
+            <Button Classes="tool" Content="Save" Click="OnSave" ToolTip.Tip="⌘S" Margin="0,0,22,0" />
+            <Button Classes="tool" Content="Add text" Click="OnAddText" />
+            <Button Classes="tool" Content="Add QR code" Click="OnAddQr" />
+            <Button Classes="tool" Content="Add barcode" Click="OnAddBarcode" />
+            <Button Classes="tool" Content="Add picture" Click="OnAddImage" />
+            <Button x:Name="ConnectButton" DockPanel.Dock="Right" Padding="12,6" Content="Connect" Click="OnConnect" />
+            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,12,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="PrinterText" Text="No printer connected" VerticalAlignment="Center" />
+                    <l0:BatteryIcon x:Name="Battery" Margin="8,1,0,0" VerticalAlignment="Center" IsVisible="False"
+                                    Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" LowBrush="{DynamicResource Critical}" />
+                </StackPanel>
+                <TextBlock x:Name="RollText" FontSize="11" Opacity="0.7" TextAlignment="Right" IsVisible="False" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Margin="14,0,0,0" CornerRadius="8" Background="{DynamicResource Subtle}">
+            <l:LabelCanvas x:Name="Canvas" AutomationProperties.Name="Label preview" />
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Grid.Column="1" Padding="18,0,18,0">
+            <StackPanel>
+                <TextBlock Text="Label size" FontWeight="SemiBold" Margin="0,2,0,8" />
+                <ComboBox x:Name="SizeBox" SelectionChanged="OnSizePicked" HorizontalAlignment="Stretch" AutomationProperties.Name="Label size" />
+                <Grid x:Name="CustomSize" Margin="0,8,0,0" IsVisible="False">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Length (mm)" FontSize="12" Opacity="0.75" Margin="0,0,0,4" />
+                        <TextBox x:Name="LengthBox" LostFocus="OnCustomSize" KeyDown="OnCustomSizeKey" AutomationProperties.Name="Length in millimetres" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Width (mm)" FontSize="12" Opacity="0.75" Margin="0,0,0,4" />
+                        <TextBox x:Name="WidthBox" LostFocus="OnCustomSize" KeyDown="OnCustomSizeKey" AutomationProperties.Name="Width in millimetres" />
+                    </StackPanel>
+                </Grid>
+                <CheckBox x:Name="BothSidesBox" Content="Print the same on both sides" Margin="0,10,0,0" IsVisible="False" Click="OnBothSides" />
+                <StackPanel x:Name="MismatchPanel" Margin="0,10,0,0" IsVisible="False">
+                    <TextBlock x:Name="MismatchText" TextWrapping="Wrap" />
+                    <Button Content="Match the loaded roll" Click="OnMatchRoll" Margin="0,8,0,0" />
+                </StackPanel>
+                <TextBlock x:Name="EdgeNote" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,8,0,0" IsVisible="False" />
+                <StackPanel x:Name="FirmwarePanel" Margin="0,12,0,0" IsVisible="False">
+                    <TextBlock x:Name="FirmwareText" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel x:Name="UntestedPanel" Margin="0,12,0,0" IsVisible="False">
+                    <TextBlock x:Name="UntestedText" TextWrapping="Wrap" />
+                    <Button Content="Report how it went" Click="OnReport" Margin="0,8,0,0" ToolTip.Tip="Opens a form on GitHub" />
+                </StackPanel>
+                <Separator Margin="0,16,0,14" />
+
+                <TextBlock x:Name="NothingSelected" TextWrapping="Wrap" Opacity="0.75" Text="Select an item on the label to edit it." />
+                <StackPanel x:Name="Properties" x:DataType="l:LabelElement">
+                    <TextBlock x:Name="KindText" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Classes="align" Click="OnAlignLeft" ToolTip.Tip="Align left (⌘L)" AutomationProperties.Name="Align left"><Path Data="F1 M1,1 H2.5 V15 H1 Z M4.5,3 H14 V7 H4.5 Z M4.5,9 H10 V13 H4.5 Z" /></Button>
+                        <Button Classes="align" Click="OnAlignCenter" ToolTip.Tip="Center left to right (⌘E)" AutomationProperties.Name="Center left to right"><Path Data="F1 M7.25,1 H8.75 V15 H7.25 Z M2,3 H14 V7 H2 Z M4.5,9 H11.5 V13 H4.5 Z" /></Button>
+                        <Button Classes="align" Click="OnAlignRight" ToolTip.Tip="Align right (⌘R)" AutomationProperties.Name="Align right"><Path Data="F1 M13.5,1 H15 V15 H13.5 Z M2,3 H11.5 V7 H2 Z M6,9 H11.5 V13 H6 Z" /></Button>
+                        <Button Classes="align" Click="OnAlignTop" ToolTip.Tip="Align top" AutomationProperties.Name="Align top" Margin="10,0,4,0"><Path Data="F1 M1,1 V2.5 H15 V1 Z M3,4.5 V14 H7 V4.5 Z M9,4.5 V10 H13 V4.5 Z" /></Button>
+                        <Button Classes="align" Click="OnAlignMiddle" ToolTip.Tip="Center top to bottom" AutomationProperties.Name="Center top to bottom"><Path Data="F1 M1,7.25 V8.75 H15 V7.25 Z M3,2 V14 H7 V2 Z M9,4.5 V11.5 H13 V4.5 Z" /></Button>
+                        <Button Classes="align" Click="OnAlignBottom" ToolTip.Tip="Align bottom" AutomationProperties.Name="Align bottom"><Path Data="F1 M1,13.5 V15 H15 V13.5 Z M3,2 V11.5 H7 V2 Z M9,6 V11.5 H13 V6 Z" /></Button>
+                    </StackPanel>
+                    <StackPanel x:Name="ValuePanel">
+                        <TextBox x:Name="ValueBox" Margin="0,8,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150"
+                                 VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" ClearSelectionOnLostFocus="False" AutomationProperties.Name="Contents"
+                                 Text="{Binding Text}" />
+                        <Button x:Name="InsertHereButton" Content="Insert a column" Click="OnInsertColumn" Margin="0,8,0,0" IsVisible="False" />
+                    </StackPanel>
+                    <TextBlock x:Name="ProblemText" Classes="problem" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <StackPanel x:Name="FontPanel">
+                        <TextBlock Classes="caption" Text="Font" />
+                        <ComboBox x:Name="FontBox" SelectedItem="{Binding Font}" HorizontalAlignment="Stretch" AutomationProperties.Name="Font" />
+                        <TextBlock x:Name="FontNote" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,6,0,0" IsVisible="False" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <ToggleButton Content="Bold" FontWeight="Bold" IsChecked="{Binding Bold}" Margin="0,0,6,0" />
+                            <ToggleButton Content="Italic" FontStyle="Italic" IsChecked="{Binding Italic}" />
+                        </StackPanel>
+                        <TextBlock Classes="caption" Text="Text alignment in its box" />
+                        <ComboBox x:Name="AlignBox" SelectedItem="{Binding Align}" HorizontalAlignment="Stretch" AutomationProperties.Name="Text alignment in its box" />
+                        <CheckBox x:Name="FitBox" Content="Size text to fill its box" IsChecked="{Binding FitText}" Margin="0,12,0,0" />
+                        <StackPanel x:Name="FontSizePanel">
+                            <TextBlock Classes="caption" Text="Text size (points)" />
+                            <TextBox Text="{Binding FontSize, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Text size in points" />
+                        </StackPanel>
+                    </StackPanel>
+                    <CheckBox x:Name="ShowTextBox" Content="Print the value underneath" IsChecked="{Binding ShowText}" Margin="0,12,0,0" />
+                    <CheckBox x:Name="DitherBox" Content="Shade like a photo" IsChecked="{Binding Dither}" Margin="0,12,0,0"
+                              ToolTip.Tip="Turn off for logos and line drawings" />
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,12">
+                        <Button Content="Duplicate" Click="OnDuplicate" Margin="0,0,6,0" ToolTip.Tip="⌘D" />
+                        <Button Content="Delete" Click="OnDelete" ToolTip.Tip="Delete key" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Separator Margin="0,16,0,14" />
+                <TextBlock Text="Print from a spreadsheet" FontWeight="SemiBold" />
+                <TextBlock x:Name="DataHint" TextWrapping="Wrap" Opacity="0.75" Margin="0,6,0,0"
+                           Text="Prints one label per row. The first row should hold the column names." />
+                <TextBlock x:Name="DataName" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" IsVisible="False" />
+                <TextBlock x:Name="DataProblem" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False" Foreground="{DynamicResource Critical}" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="ChooseDataButton" Content="Choose Excel or CSV file" Click="OnChooseData" Margin="0,0,6,0" />
+                    <Button x:Name="RemoveDataButton" Content="Remove" Click="OnRemoveData" IsVisible="False" />
+                </StackPanel>
+                <StackPanel x:Name="DataPanel" IsVisible="False">
+                    <Button x:Name="InsertColumnButton" Content="Insert a column" Click="OnInsertColumn" Margin="0,8,0,0" />
+                    <TextBlock x:Name="DataUnused" TextWrapping="Wrap" Opacity="0.75" Margin="0,8,0,0"
+                               Text="Insert a column to put its values on the label." />
+                    <CheckBox x:Name="AllRowsBox" Margin="0,10,0,4" Click="OnAllRows" />
+                    <ListBox x:Name="RowList" MaxHeight="230" Padding="0" SelectionChanged="OnRowPicked" AutomationProperties.Name="Rows"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="l:DataRow">
+                                <DockPanel>
+                                    <CheckBox IsChecked="{Binding Ticked}" MinWidth="0" MinHeight="0" Padding="0" Focusable="False" AutomationProperties.Name="{Binding Title}" />
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip.Tip="{Binding Title}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+                <Border Height="12" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="14,12">
+            <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="Print" Click="OnPrintButton" MinWidth="120" Padding="18,8"
+                    Classes="accent" ToolTip.Tip="⌘P" />
+            <ComboBox x:Name="DensityBox" DockPanel.Dock="Right" MinWidth="110" Margin="0,0,14,0" VerticalAlignment="Center"
+                      SelectionChanged="OnDensity" AutomationProperties.Name="Darkness" />
+            <TextBlock DockPanel.Dock="Right" Text="Darkness" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox x:Name="CopiesBox" DockPanel.Dock="Right" Text="1" Width="56" Margin="0,0,18,0" VerticalAlignment="Center" AutomationProperties.Name="Copies" />
+            <TextBlock DockPanel.Dock="Right" Text="Copies" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button x:Name="VersionButton" DockPanel.Dock="Left" Click="OnVersion" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center"
+                    Background="Transparent" BorderThickness="0" FontSize="12" Opacity="0.75" ToolTip.Tip="See what's new" />
+            <Button x:Name="UpdateButton" DockPanel.Dock="Left" Click="OnUpdate" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="12"
+                    IsVisible="False" ToolTip.Tip="Opens the download page on GitHub" />
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,18,0" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</Window>

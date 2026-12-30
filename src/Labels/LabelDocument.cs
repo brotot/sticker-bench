@@ -27,11 +27,14 @@ public abstract class Observable : INotifyPropertyChanged
 public sealed class LabelElement : Observable
 {
     private double _x, _y, _width = 10, _height = 10, _fontSize = 12;
-    private string _text = "", _font = "Segoe UI";
+    private string _text = "", _font = DefaultFont;
     private bool _bold, _italic, _fitText = true, _showText = true, _dither = true;
     private HorizontalAlign _align = HorizontalAlign.Center;
     private VerticalAlign _alignDown = VerticalAlign.Middle;
     private byte[]? _image;
+
+    /// <summary>The font for new text. The Mac app sets its own.</summary>
+    public static string DefaultFont { get; set; } = "Segoe UI";
 
     public ElementKind Kind { get; init; }
     public double X { get => _x; set => Set(ref _x, value); }
