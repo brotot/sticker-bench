@@ -10,6 +10,7 @@ No phone, no account, no driver.
 
 [![Download](https://img.shields.io/badge/Download-Latest_release-1FA5A8?style=flat-square)](../../releases/latest)
 [![Changelog](https://img.shields.io/badge/What's_new-Changelog-0E5866?style=flat-square)](CHANGELOG.md)
+[![MIT license](https://img.shields.io/badge/License-MIT-F28066?style=flat-square)](LICENSE)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%7C_11-0078D4?style=flat-square)
 ![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 ![Bluetooth LE](https://img.shields.io/badge/Bluetooth-LE-0082FC?style=flat-square&logo=bluetooth&logoColor=white)
@@ -38,6 +39,7 @@ No phone, no account, no driver.
 - 🔎 [How it works](#-how-it-works)
 - 🔧 [Development](#-development)
 - 🙌 [Credits](#-credits)
+- 📄 [License](#-license)
 
 </details>
 
@@ -242,5 +244,9 @@ dotnet test tests            # run the tests, including a simulated printer
 ## 🙌 Credits
 
 Protocol details come from [niimbluelib](https://github.com/MultiMote/niimbluelib) (MIT) and the [NIIMBOT Community Wiki](https://printers.niim.blue/). Codes are drawn with [ZXing.Net](https://github.com/micjahn/ZXing.Net), and spreadsheets are read with [ExcelDataReader](https://github.com/ExcelDataReader/ExcelDataReader).
+
+## 📄 License
+
+Sticker Bench is released under the [MIT license](LICENSE). You can use, change and share it as long as you keep the copyright notice. The libraries it uses keep their own licenses.
 
 <sub>Sticker Bench is an independent project and isn't affiliated with NIIMBOT.</sub>
