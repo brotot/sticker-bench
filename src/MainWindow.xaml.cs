@@ -16,7 +16,8 @@ namespace StickerBench;
 public partial class MainWindow : Window
 {
     private const string FileFilter = "Labels (*.label)|*.label";
-    private static readonly LabelSize[] Sizes = [.. RollCatalog.Sizes];
+    private readonly Updates _updates = new();
+    private IReadOnlyList<LabelSize> Sizes = [];
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -35,11 +36,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _loading = true;
-        foreach (var size in Sizes) SizeBox.Items.Add(size.ToString());
-        SizeBox.Items.Add("Custom size");
         FontBox.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase).ToList();
         AlignBox.ItemsSource = Enum.GetValues<HorizontalAlign>();
-        ShowDensities(PrinterModel.D11);
+        ShowModel();
         _loading = false;
         VersionButton.Content = $"Version {Changelog.Version}";
 
@@ -65,10 +64,10 @@ public partial class MainWindow : Window
         Shortcut(Key.E, ModifierKeys.Control, () => Align(HorizontalAlign.Center));
         Shortcut(Key.R, ModifierKeys.Control, () => Align(HorizontalAlign.Right));
         Activated += async (_, _) => { if (!_busy) await LoadDataAsync(); }; // picks up edits made in Excel
-        Loaded += async (_, _) => await ConnectAsync(quiet: true);
+        Loaded += async (_, _) => { _ = CheckAppAsync(); await ConnectAsync(quiet: true); };
     }
 
-    private PrinterModel Model => _printer?.State?.Model ?? PrinterModel.D11;
+    private PrinterModel Model => _printer?.State?.Model ?? PrinterModel.Find(_settings.ModelId, _settings.Protocol) ?? PrinterModel.D11;
 
     private void Shortcut(Key key, ModifierKeys mods, Action action)
     {
@@ -144,7 +143,8 @@ public partial class MainWindow : Window
         ShowPrintButton();
         ProblemText.Text = Canvas.SelectedProblem ?? "";
         ProblemText.Visibility = ProblemText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        EdgeNote.Visibility = _doc.Width > 13 ? Visibility.Visible : Visibility.Collapsed;
+        EdgeNote.Visibility = _doc.Across > Model.HeadMm + 1 ? Visibility.Visible : Visibility.Collapsed;
+        EdgeNote.Text = $"The printer covers the middle {Model.HeadMm:0} mm. The shaded edges won't print.";
     }
 
     private void CommitUndo()
@@ -244,9 +244,9 @@ public partial class MainWindow : Window
     private void ShowSize()
     {
         _loading = true;
-        var i = Array.IndexOf(Sizes, _doc.Size);
-        SizeBox.SelectedIndex = i < 0 || _customSize ? Sizes.Length : i;
-        CustomSize.Visibility = SizeBox.SelectedIndex == Sizes.Length ? Visibility.Visible : Visibility.Collapsed;
+        var i = Sizes.ToList().IndexOf(_doc.Size);
+        SizeBox.SelectedIndex = i < 0 || _customSize ? Sizes.Count : i;
+        CustomSize.Visibility = SizeBox.SelectedIndex == Sizes.Count ? Visibility.Visible : Visibility.Collapsed;
         LengthBox.Text = _doc.Length.ToString(CultureInfo.CurrentCulture);
         WidthBox.Text = _doc.Width.ToString(CultureInfo.CurrentCulture);
         BothSidesBox.Visibility = _doc.Paired ? Visibility.Visible : Visibility.Collapsed;
@@ -260,7 +260,7 @@ public partial class MainWindow : Window
     private void OnSizePicked(object s, SelectionChangedEventArgs e)
     {
         if (_loading || SizeBox.SelectedIndex < 0) return;
-        _customSize = SizeBox.SelectedIndex == Sizes.Length; // stays open even while the numbers match a listed size
+        _customSize = SizeBox.SelectedIndex == Sizes.Count; // stays open even while the numbers match a listed size
         if (!_customSize) _doc.Resize(Sizes[SizeBox.SelectedIndex]);
         else ShowSize();
     }
@@ -270,7 +270,7 @@ public partial class MainWindow : Window
     private void OnCustomSize(object s, RoutedEventArgs e)
     {
         if (_loading) return;
-        if (double.TryParse(LengthBox.Text, out var l) && double.TryParse(WidthBox.Text, out var w)) _doc.Resize(_doc.Size with { Length = l, Width = w });
+        if (double.TryParse(LengthBox.Text, out var l) && double.TryParse(WidthBox.Text, out var w)) _doc.Resize(_doc.Size with { Length = l, Width = w, Upright = RollCatalog.Plain(l, w, Model).Upright });
         ShowSize(); // shows the limits that were applied
     }
 
@@ -291,7 +291,7 @@ public partial class MainWindow : Window
         var code = _printer?.State?.Roll?.Code;
         if (code is null) { _rollSize = null; ShowSize(); return false; }
         if (code == _seenRoll && _rollSize is not null) return false;
-        var size = await RollCatalog.Default.FindAsync(code);
+        var size = await RollCatalog.Default.FindAsync(code, Model);
         if (_printer?.State?.Roll?.Code != code) return false; // swapped or disconnected meanwhile
         var isNew = code != _seenRoll;
         (_seenRoll, _rollSize) = (code, size);
@@ -387,8 +387,8 @@ public partial class MainWindow : Window
     private void OnAlignTop(object s, RoutedEventArgs e) => Align(VerticalAlign.Top);
     private void OnAlignMiddle(object s, RoutedEventArgs e) => Align(VerticalAlign.Middle);
     private void OnAlignBottom(object s, RoutedEventArgs e) => Align(VerticalAlign.Bottom);
-    private void Align(HorizontalAlign to) { if (Canvas.Selected is { } x) _doc.AlignAcross(x, to, LabelRenderer.DrawnSize(x).Width); }
-    private void Align(VerticalAlign to) { if (Canvas.Selected is { } x) _doc.AlignDown(x, to, LabelRenderer.DrawnSize(x).Height); }
+    private void Align(HorizontalAlign to) { if (Canvas.Selected is { } x) _doc.AlignAcross(x, to, LabelRenderer.DrawnSize(x).Width, Model.HeadMm); }
+    private void Align(VerticalAlign to) { if (Canvas.Selected is { } x) _doc.AlignDown(x, to, LabelRenderer.DrawnSize(x).Height, Model.HeadMm); }
 
     private void OnDuplicate(object s, RoutedEventArgs e)
     {
@@ -464,6 +464,7 @@ public partial class MainWindow : Window
             if (pick is null) { ShowPrinter(); return false; }
 
             PrinterText.Text = $"Connecting to {pick.Name}…";
+            var levels = Model.MaxDensity;
             var client = new NiimbotClient(await BleTransport.OpenAsync(pick.Address));
             try { await client.InitializeAsync(); }
             catch { await client.DisposeAsync(); throw; }
@@ -471,9 +472,13 @@ public partial class MainWindow : Window
             client.Closed += () => Dispatcher.BeginInvoke(async () => { if (_printer == client) await DropPrinterAsync(); });
             if (!client.IsOpen) { await DropPrinterAsync(); throw new PrinterException("The printer disconnected. Try again."); }
             (_settings.PrinterName, _settings.PrinterAddress) = (pick.Name, pick.Address);
+            if (client.State!.Model.MaxDensity is var max && max != levels) _settings.Density = max == 3 ? 2 : 3; // Normal, as the levels differ
+            (_settings.ModelId, _settings.Protocol) = (client.State.Model.Id, client.State.Model.Protocol);
             _settings.Save();
-            ShowDensities(client.State!.Model);
+            ShowModel();
+            ShowSize();
             ShowPrinter();
+            _ = CheckFirmwareAsync(client);
             Redraw();
             _refreshTimer.Start();
             _powerTimer.Start();
@@ -537,6 +542,10 @@ public partial class MainWindow : Window
         ConnectButton.Content = _printer is null ? "Connect" : "Disconnect";
         var state = _printer?.State;
         PrinterText.Text = state is null ? "No printer connected" : _settings.PrinterName;
+        PrinterText.ToolTip = state is null ? null : $"NIIMBOT {state.Model.Name}{(state.Firmware is { } f ? $", firmware {Firmware.Show(f)}" : "")}";
+        if (state is null) FirmwarePanel.Visibility = Visibility.Collapsed;
+        UntestedPanel.Visibility = state is { Model.Tested: false } ? Visibility.Visible : Visibility.Collapsed;
+        UntestedText.Text = $"The {state?.Model.Name} hasn't been tested with Sticker Bench yet. Try one label first.";
         Battery.Visibility = state?.BatteryPercent is null ? Visibility.Collapsed : Visibility.Visible;
         Battery.Percent = state?.BatteryPercent ?? 0;
         Battery.PluggedIn = state?.PluggedIn == true;
@@ -545,6 +554,52 @@ public partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(Battery, power);
         RollText.Text = state?.Roll is { Total: > 0 } r ? $"{r.Left} of {r.Total} labels left" : "";
         RollText.Visibility = RollText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Offers the label sizes and darkness levels of the connected or last used printer.</summary>
+    private void ShowModel()
+    {
+        var was = _loading;
+        _loading = true;
+        Sizes = RollCatalog.SizesFor(Model);
+        SizeBox.Items.Clear();
+        foreach (var size in Sizes) SizeBox.Items.Add(size.ToString());
+        SizeBox.Items.Add("Custom size");
+        _loading = was;
+        ShowDensities(Model);
+    }
+
+    private async Task CheckFirmwareAsync(NiimbotClient client)
+    {
+        if (client.State is not { } state) return;
+        void Show(string? text)
+        {
+            FirmwareText.Text = text ?? "";
+            FirmwarePanel.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+        var risky = Firmware.Risky(state.Model, state.Firmware);
+        Show(risky ? RiskyFirmware : null);
+        if (risky || state.Firmware is not { } now || !_settings.CheckForUpdates) return;
+        if (await _updates.NewerFirmwareAsync(state.Model, now) is { } newer && _printer == client)
+            Show($"Your printer has firmware {Firmware.Show(now)}, and {Firmware.Show(newer)} is out. You can update it in NIIMBOT's phone app.");
+    }
+
+    private const string RiskyFirmware = "Some D110_M printers with old firmware have stopped working for good after printing from other apps. Update the printer to 4.23 or later in NIIMBOT's phone app first.";
+
+    private async Task CheckAppAsync()
+    {
+        if (!_settings.CheckForUpdates || await _updates.NewerAppAsync(Version.Parse(Changelog.Version)) is not { } newer) return;
+        UpdateButton.Content = $"Get version {newer}";
+        UpdateButton.Visibility = Visibility.Visible;
+    }
+
+    private void OnUpdate(object s, RoutedEventArgs e) => Browse($"{Updates.Repo}/releases/latest");
+    private void OnReport(object s, RoutedEventArgs e) => Browse($"{Updates.Repo}/issues/new?template=printer-report.yml");
+
+    private void Browse(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Win32Exception) { Say($"Open {url} in your browser.", true); }
     }
 
     private void ShowDensities(PrinterModel model)
@@ -571,6 +626,8 @@ public partial class MainWindow : Window
         SetBusy(true);
         try
         {
+            if (printer.State is { } state && Firmware.Risky(state.Model, state.Firmware) && MessageBox.Show(this, $"{RiskyFirmware}\n\nPrint anyway?",
+                "Sticker Bench", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             await printer.RefreshAsync();
             if (await CheckRollAsync())
             {
@@ -585,7 +642,7 @@ public partial class MainWindow : Window
             if (_sheet is null && _doc.DataFile is not null) { Say(DataProblem.Text.Length > 0 ? DataProblem.Text : "The spreadsheet is still being read. Try again in a moment.", true); return; }
             if (PrintsRows) { await PrintRowsAsync(printer, copies); return; }
             var label = LabelRenderer.Render(_doc, Model.DotsPerMm).Dots;
-            await printer.PrintAsync(label, copies, DensityBox.SelectedIndex + 1, new Progress<string>(m => { if (_busy) Say(m); }));
+            await printer.PrintAsync(label, copies, DensityBox.SelectedIndex + 1, new Progress<string>(m => { if (_busy) Say(m); }), _doc.Upright);
             SetBusy(false);
             Say(copies == 1 ? "Printed." : $"Printed {copies} labels.");
         }
@@ -593,7 +650,7 @@ public partial class MainWindow : Window
         finally { SetBusy(false); ShowPrinter(); }
     }
 
-    private void OnVersion(object s, RoutedEventArgs e) => new ChangelogWindow { Owner = this }.ShowDialog();
+    private void OnVersion(object s, RoutedEventArgs e) => new ChangelogWindow(_settings) { Owner = this }.ShowDialog();
 
     protected override void OnClosing(CancelEventArgs e)
     {

@@ -63,16 +63,18 @@ public sealed class LabelElement : Observable
 
 public sealed class LabelDocument : Observable
 {
-    public const double MinLength = 10, MaxLength = 200, MinWidth = 6, MaxWidth = 15;
+    public const double MinLength = 10, MaxLength = 200, MinWidth = 6, MaxWidth = 200;
 
     private double _length = 40, _width = 12, _tail, _spot, _pitch, _side;
     private string? _dataFile;
-    private bool _folded, _sameOnBothSides = true;
+    private bool _folded, _upright, _sameOnBothSides = true;
 
-    /// <summary>Millimetres along the feed direction (the long side, read left to right).</summary>
+    /// <summary>Millimetres from left to right as the label is read. This runs along the roll unless the label is upright.</summary>
     public double Length { get => _length; set => Set(ref _length, Limit(value, MinLength, MaxLength, _length)); }
-    /// <summary>Millimetres across the roll.</summary>
+    /// <summary>Millimetres from top to bottom as the label is read.</summary>
     public double Width { get => _width; set => Set(ref _width, Limit(value, MinWidth, MaxWidth, _width)); }
+    /// <summary>The label leaves the printer top first, as on wide printers. Others leave it sideways.</summary>
+    public bool Upright { get => _upright; set => Set(ref _upright, value); }
     /// <summary>The label folds across its middle, making two sides of half the length each.</summary>
     public bool Folded { get => _folded; set => Set(ref _folded, value); }
     /// <summary>Millimetres of unprinted tail after the label.</summary>
@@ -99,7 +101,9 @@ public sealed class LabelDocument : Observable
     [JsonIgnore] public double SecondSide => Length - SideLength;
     /// <summary>The length items can be placed on: one side when both sides are the same.</summary>
     [JsonIgnore] public double DesignLength => Repeats ? SideLength : Length;
-    [JsonIgnore] public LabelSize Size => new(Length, Width, Folded, Tail, Spot, Side, Pitch);
+    [JsonIgnore] public LabelSize Size => new(Length, Width, Folded, Tail, Spot, Side, Pitch, Upright);
+    /// <summary>Millimetres across the print head.</summary>
+    [JsonIgnore] public double Across => Upright ? Length : Width;
     /// <summary>A good place for a new item: the largest square inside a round sticker, or the label less a small margin.</summary>
     [JsonIgnore] public Rect Place => Round ? Inside(0) : new(1, 1, DesignLength - 2, Width - 2);
 
@@ -122,18 +126,19 @@ public sealed class LabelDocument : Observable
     /// because prints land a little differently each time.
     /// </summary>
     /// <param name="drawnWidth">How much of the item's box is drawn in, when that's less than all of it.</param>
-    public void AlignAcross(LabelElement e, HorizontalAlign to, double? drawnWidth = null)
+    /// <param name="headMm">How much of the label's middle the printer covers.</param>
+    public void AlignAcross(LabelElement e, HorizontalAlign to, double? drawnWidth = null, double headMm = 12)
     {
         var area = AreaOf(e);
-        e.X = PlaceAlong(area.X, area.Width, e.Width, drawnWidth, Round ? 0 : 1, (int)to);
+        e.X = PlaceAlong(area.X, area.Width, e.Width, drawnWidth, Round ? 0 : Upright && !Paired ? Math.Max(1, (area.Width - headMm) / 2) : 1, (int)to);
         if (e.Kind == ElementKind.Text) e.Align = to; // the words move too when their box already fills the label
     }
 
     /// <summary>Moves an item to the top, middle or bottom of what the printer can reach on the label.</summary>
-    public void AlignDown(LabelElement e, VerticalAlign to, double? drawnHeight = null)
+    public void AlignDown(LabelElement e, VerticalAlign to, double? drawnHeight = null, double headMm = 12)
     {
         var area = AreaOf(e);
-        e.Y = PlaceAlong(area.Y, area.Height, e.Height, drawnHeight, Round ? 0 : Math.Max(1, (area.Height - 12) / 2), (int)to);
+        e.Y = PlaceAlong(area.Y, area.Height, e.Height, drawnHeight, Round ? 0 : Upright ? 1 : Math.Max(1, (area.Height - headMm) / 2), (int)to);
         if (e.Kind == ElementKind.Text) e.AlignDown = to;
     }
 
@@ -152,7 +157,7 @@ public sealed class LabelDocument : Observable
         var middle = Length / 2;
         var wasPaired = Paired;
         Rect whole = new(0, 0, Length, Width), first = Area(false), other = Area(true);
-        (Length, Width, Folded, Tail, Spot, Side, Pitch) = (size.Length, size.Width, size.Folded, size.Tail, size.Spot, size.Side, size.Pitch);
+        (Length, Width, Folded, Tail, Spot, Side, Pitch, Upright) = (size.Length, size.Width, size.Folded, size.Tail, size.Spot, size.Side, size.Pitch, size.Upright);
         if (!wasPaired) SameOnBothSides = true;
         var apart = wasPaired && !SameOnBothSides; // each side has its own items
         foreach (var e in Elements)

@@ -70,8 +70,14 @@
                     <TextBlock x:Name="MismatchText" TextWrapping="Wrap" />
                     <Button Content="Match the loaded roll" Click="OnMatchRoll" Margin="0,8,0,0" />
                 </StackPanel>
-                <TextBlock x:Name="EdgeNote" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,8,0,0" Visibility="Collapsed"
-                           Text="The printer covers the middle 12 mm. The shaded edges won't print." />
+                <TextBlock x:Name="EdgeNote" TextWrapping="Wrap" FontSize="12" Opacity="0.75" Margin="0,8,0,0" Visibility="Collapsed" />
+                <StackPanel x:Name="FirmwarePanel" Margin="0,12,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="FirmwareText" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel x:Name="UntestedPanel" Margin="0,12,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="UntestedText" TextWrapping="Wrap" />
+                    <Button Content="Report how it went" Click="OnReport" Margin="0,8,0,0" ToolTip="Opens a form on GitHub" />
+                </StackPanel>
                 <Separator Margin="0,16,0,14" />
 
                 <TextBlock x:Name="NothingSelected" TextWrapping="Wrap" Opacity="0.75" Text="Select an item on the label to edit it." />
@@ -197,6 +203,8 @@
             <TextBlock DockPanel.Dock="Right" Text="Copies" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Button x:Name="VersionButton" DockPanel.Dock="Left" Click="OnVersion" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center"
                     Background="Transparent" BorderThickness="0" FontSize="12" Opacity="0.75" ToolTip="See what's new" />
+            <Button x:Name="UpdateButton" DockPanel.Dock="Left" Click="OnUpdate" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="12"
+                    Visibility="Collapsed" ToolTip="Opens the download page on GitHub" />
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,18,0" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
     </Grid>

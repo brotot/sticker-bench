@@ -59,7 +59,7 @@ public static class Cmd
 {
     public const byte PrintStart = 0x01, PageStart = 0x03, SetPageSize = 0x13, PrintQuantity = 0x15,
         RfidInfo = 0x1A, PrintClear = 0x20, SetDensity = 0x21, SetLabelType = 0x23, PrinterInfo = 0x40,
-        EmptyRow = 0x84, BitmapRow = 0x85, PrintStatus = 0xA3, StatusData = 0xA5, Connect = 0xC1,
+        EmptyRow = 0x84, BitmapRow = 0x85, CheckLine = 0x86, PrintStatus = 0xA3, StatusData = 0xA5, Connect = 0xC1,
         Heartbeat = 0xDC, PageEnd = 0xE3, PrintEnd = 0xF3;
 
     public const byte NotSupported = 0x00, PrintError = 0xDB, PageIndex = 0xE0;
@@ -76,6 +76,7 @@ public static class Cmd
         SetDensity => [0x31],
         SetLabelType => [0x33],
         PrinterInfo => [(byte)(0x40 + firstData)],
+        CheckLine => [0xD3],
         PrintStatus => [0xB3],
         StatusData => [0xB5],
         Connect => [0xC2],

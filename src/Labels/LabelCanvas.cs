@@ -51,7 +51,7 @@ public sealed class LabelCanvas : FrameworkElement
     public void Show(LabelDocument doc, PrinterModel model, DataRow? row = null)
     {
         _doc = doc;
-        _headMm = model.HeadDots / model.DotsPerMm;
+        _headMm = model.HeadMm;
         _rendered = LabelRenderer.Render(doc, model.DotsPerMm, row);
         var d = _rendered.Dots;
         var px = new byte[d.Width * d.Height];
@@ -100,12 +100,13 @@ public sealed class LabelCanvas : FrameworkElement
         dc.DrawGeometry(Brushes.White, outline, shape);
         dc.PushClip(shape);
         dc.DrawImage(_image, label);
-        var edge = (_doc.Width - _headMm) / 2 * s;
+        var edge = (_doc.Across - _headMm) / 2 * s;
         if (edge > 0.5 * s)
         {
             var shade = new SolidColorBrush(Color.FromArgb(60, 200, 80, 40));
-            dc.DrawRectangle(shade, null, new Rect(label.X, label.Y, label.Width, edge));
-            dc.DrawRectangle(shade, null, new Rect(label.X, label.Bottom - edge, label.Width, edge));
+            var size = _doc.Upright ? new Size(edge, label.Height) : new Size(label.Width, edge);
+            dc.DrawRectangle(shade, null, new Rect(label.TopLeft, size));
+            dc.DrawRectangle(shade, null, new Rect(new Point(label.Right - size.Width, label.Bottom - size.Height), size));
         }
         if (_doc.Folded)
         {

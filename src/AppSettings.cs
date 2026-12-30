@@ -8,6 +8,10 @@ public sealed class AppSettings
 {
     public string? PrinterName { get; set; }
     public ulong PrinterAddress { get; set; }
+    /// <summary>The last printer's model, so its label sizes are offered before it connects.</summary>
+    public int ModelId { get; set; }
+    public int Protocol { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
     public int Density { get; set; } = 2;
     public string? LastLabel { get; set; }
 

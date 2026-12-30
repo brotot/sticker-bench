@@ -2,6 +2,14 @@
 
 Versions are major.minor.patch: minor for new features, patch for fixes. The app shows this file, so write entries for the person using it.
 
+## 1.8.0 - 2026-12-29
+
+- Works with more NIIMBOT printers: the D101, N1 and H1S, and the wide B1, B1 Pro, B21 family, M2, B3S_P and B4. These follow published notes and haven't been tried with Sticker Bench yet, so please report how yours does.
+- Wide labels print upright, and the label sizes on offer match your printer.
+- Tells you when your printer has newer firmware, or when there's a newer Sticker Bench. You can turn this off at the bottom of this window.
+- Warns before printing on a D110_M with old firmware, which has been reported to break some of those printers.
+- Point at the printer's name to see its model and firmware.
+
 ## 1.7.0 - 2026-12-29
 
 - The alignment buttons are now icons, with top and bottom added. All six work on text, QR codes, barcodes and pictures.

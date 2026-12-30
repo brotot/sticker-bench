@@ -5,7 +5,7 @@
   <img src="docs/images/logo-light.svg" alt="Sticker Bench" width="460">
 </picture>
 
-**Design labels on your PC and print them on a NIIMBOT D11 over Bluetooth.**<br>
+**Design labels on your PC and print them on a NIIMBOT label printer over Bluetooth.**<br>
 No phone, no account, no driver.
 
 [![Download](https://img.shields.io/badge/Download-Latest_release-1FA5A8?style=flat-square)](../../releases/latest)
@@ -33,6 +33,8 @@ No phone, no account, no driver.
 - 📐 [Label shapes](#-label-shapes)
 - 📡 [Roll detection](#-roll-detection)
 - 🔌 [Supported printers](#-supported-printers)
+- 🔄 [Updates and firmware](#-updates-and-firmware)
+- 🔒 [Privacy](#-privacy)
 - 🔎 [How it works](#-how-it-works)
 - 🔧 [Development](#-development)
 - 🙌 [Credits](#-credits)
@@ -41,7 +43,7 @@ No phone, no account, no driver.
 
 ## 💡 What is Sticker Bench?
 
-The D11 is a pocket label printer that's meant to be used from a phone. Sticker Bench lets you use it from Windows instead: lay out a label with a mouse and keyboard, see the exact dots that will print, and send it straight to the printer. It reads the chip in the loaded roll, so the label on screen already matches the one in the printer.
+NIIMBOT's small label printers are meant to be used from a phone. Sticker Bench lets you use them from Windows instead: lay out a label with a mouse and keyboard, see the exact dots that will print, and send it straight to the printer. It reads the chip in the loaded roll, so the label on screen already matches the one in the printer.
 
 <div align="center">
 <img src="docs/images/printed.jpg" alt="Three printed labels, each with a QR code, a product name, a size and a price" width="860"><br>
@@ -128,22 +130,62 @@ The D11 is a pocket label printer that's meant to be used from a phone. Sticker 
 </tr>
 </table>
 
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/wide-dark.png">
+  <img src="docs/images/wide-light.png" alt="A 50 by 30 mm label for a B1 with a title, a QR code and two lines of text" width="640">
+</picture><br>
+<b>Wide labels</b><br><sub>For the B1, B21 and other wide printers</sub>
+</div>
+
 Plain labels, folding tags and jewelry tags work too, and you can enter a custom size. On labels with two sides, print the same design on both or make each one different.
 
-The D11 prints the middle 12 mm of a label. On wider labels, the preview shades the edges that won't print.
+Printers don't always reach the edges: a D11 covers the middle 12 mm of a label, and a B1 the middle 48 mm. The preview shades what won't print.
 
 ## 📡 Roll detection
 
 The chip in a roll holds a product code, not a size. The rolls found in NIIMBOT's online designs for the D11 are [built in](src/Labels/d11-rolls.json), so those work offline.
 
-For any other roll, the app looks the size up in NIIMBOT's online catalogue the first time it sees it. It sends only the product code, then remembers the answer.
+For any other roll, including those for wide printers, the app looks the size up in NIIMBOT's online catalogue the first time it sees it. It sends only the product code, then remembers the answer.
 
 ## 🔌 Supported printers
 
-| Printer | Status |
-|---|---|
-| **D11** | ✅ Tested (model 512, firmware 9.07, 203 dpi) |
-| D11S, D11_H, D11 Pro, D110, D110_M | 🧪 Included from the published protocol, not yet tried on a real printer |
+| Printer | Prints up to | Status |
+|---|---|---|
+| **D11** | 12 mm | ✅ Tested with Sticker Bench |
+| D110, D110_M, D11_H | 12 mm | 🧪 Works in niimbluelib |
+| D101 | 24 mm | 🧪 Works in niimbluelib |
+| N1 | 12 mm | 🧪 Works in niimbluelib |
+| B1, B1 Pro, B21 Pro, B21-C2B, M2_H | 48 mm | 🧪 Works in niimbluelib |
+| B3S_P | 72 mm | 🧪 Works in niimbluelib |
+| B4 | 104 mm | 🧪 Works in niimbluelib |
+| D11S, D11 Pro, H1S | 12 mm | 📄 From the protocol notes only |
+| B21, B21S, B21S-C2B, B21-L2B | 48 mm | 📄 From the protocol notes only |
+
+Only the D11 has been tried with Sticker Bench on a real printer. 🧪 means people have reported that model [printing with niimbluelib](https://github.com/MultiMote/niimbluelib/issues/1), the open-source library this app takes its protocol from.
+
+**Have one of these?** Please print a label and [report how it went](../../issues/new?template=printer-report.yml).
+
+> [!WARNING]
+> Some D110_M printers with old firmware have been reported to stop working for good after printing from other apps. Update yours to 4.23 or later in NIIMBOT's phone app first. Sticker Bench warns you if it's older.
+
+## 🔄 Updates and firmware
+
+When there's a newer Sticker Bench, a button appears next to the version number. It opens the download page.
+
+When there's newer firmware for your printer, the app tells you, but it doesn't install it. The wrong file can permanently disable a printer, so use NIIMBOT's phone app for that. Point at the printer's name to see its model and firmware.
+
+## 🔒 Privacy
+
+Labels, pictures and spreadsheets stay on your computer. The app goes online for three things:
+
+| What for | Where | What it sends |
+|---|---|---|
+| The size of a roll it doesn't know | NIIMBOT | The roll's product code |
+| Newer firmware | NIIMBOT | The printer's model and firmware version |
+| A newer Sticker Bench | GitHub | Nothing about you or your printer |
+
+To turn off both update checks, click the version number and untick the box at the bottom.
 
 ## 🔎 How it works
 
@@ -153,7 +195,7 @@ flowchart TD
     B[Excel or CSV row] -- text and codes --> A
     A --> C[Exact dots]
     C --> P[Preview on screen]
-    C -- Bluetooth LE --> E[NIIMBOT D11]
+    C -- Bluetooth LE --> E[NIIMBOT printer]
 ```
 
 The preview and the printer get the same dots, so what you see is what prints.

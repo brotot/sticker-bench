@@ -1,0 +1,35 @@
+name: Printer report
+description: Tell us how Sticker Bench works with your printer, good or bad.
+title: "Printer report: "
+labels: ["printer"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Printer and firmware
+      description: Point at the printer's name at the top right of the app to see both.
+      placeholder: NIIMBOT B1, firmware 5.26
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Prints correctly
+        - Prints, but something is off
+        - Connects, but doesn't print
+        - Isn't found or doesn't connect
+    validations:
+      required: true
+  - type: input
+    id: roll
+    attributes:
+      label: Label roll
+      description: The size, and whether the app recognized it by itself.
+      placeholder: 50 × 30 mm, recognized
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Include any message at the bottom of the app. A photo of the printed label next to a screenshot helps a lot. This page is public, so leave out serial numbers and personal labels.

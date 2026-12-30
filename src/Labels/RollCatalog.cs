@@ -3,13 +3,15 @@ using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using StickerBench.Printer;
 
 namespace StickerBench.Labels;
 
 /// <summary>A label's shape. Folded labels have two equal sides along their length; the tail wraps a cable and isn't printed.
 /// Spot is the diameter of each sticker on a pair of round ones, and Pitch the distance between their centres.
-/// Side is the length of each end on jewelry tags, which have a thin strip between two ends.</summary>
-public sealed record LabelSize(double Length, double Width, bool Folded = false, double Tail = 0, double Spot = 0, double Side = 0, double Pitch = 0)
+/// Side is the length of each end on jewelry tags, which have a thin strip between two ends.
+/// Upright labels leave the printer top first.</summary>
+public sealed record LabelSize(double Length, double Width, bool Folded = false, double Tail = 0, double Spot = 0, double Side = 0, double Pitch = 0, bool Upright = false)
 {
     /// <summary>Measured on a printed roll (07052201). The catalogue's own spacing of 14.5 mm put text 0.45 mm off centre.</summary>
     public static readonly LabelSize RoundPair = new(28, 14, Spot: 13, Pitch: 13.6);
@@ -35,6 +37,24 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
     /// <summary>Every label shape that fits the D11: plain ones first, by width and length.</summary>
     public static IReadOnlyList<LabelSize> Sizes { get; } = [.. BuiltIn.Select(r => r.Size)];
 
+    // Other printers use the sizes NIIMBOT lists for them. Labels too long to fit across the roll are fed sideways.
+    private static readonly LabelSize[] ForD101 = [new(20, 20), new(30, 20), new(40, 20), new(25, 25), new(30, 25), new(40, 25), new(50, 25), new(60, 25)];
+    private static readonly LabelSize[] ForWide =
+    [
+        new(20, 10, Upright: true), new(30, 20, Upright: true), new(30, 30, Upright: true), new(30, 40, Upright: true), new(40, 20, Upright: true),
+        new(40, 30, Upright: true), new(40, 40, Upright: true), new(40, 60, Upright: true), new(50, 20, Upright: true), new(50, 25, Upright: true),
+        new(50, 30, Upright: true), new(50, 40, Upright: true), new(50, 50, Upright: true), new(50, 70, Upright: true), new(50, 80, Upright: true),
+        new(60, 40), new(80, 50),
+    ];
+    private static readonly LabelSize[] ForB4 = [new(100, 70, Upright: true), new(100, 80, Upright: true), new(100, 100, Upright: true), new(100, 150, Upright: true)];
+
+    /// <summary>The labels to offer for a printer.</summary>
+    public static IReadOnlyList<LabelSize> SizesFor(PrinterModel model) =>
+        model.Lengthwise ? model.HeadMm > 20 ? [.. Sizes, .. ForD101] : Sizes : model.HeadMm > 100 ? [.. ForWide, .. ForB4] : ForWide;
+
+    /// <summary>A plain label of any size, turned sideways when it's too long to go across the printer.</summary>
+    public static LabelSize Plain(double length, double width, PrinterModel model) => new(length, width, Upright: !model.Lengthwise && length <= model.MaxAcross);
+
     // Must stay below BuiltIn, which it reads when created.
     public static RollCatalog Default { get; } = new(Path.Combine(AppSettings.Folder, "rolls.json"));
 
@@ -57,7 +77,7 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
     }
 
     /// <summary>Null when the roll isn't known or the catalogue can't be reached.</summary>
-    public async Task<LabelSize?> FindAsync(string code)
+    public async Task<LabelSize?> FindAsync(string code, PrinterModel? model = null)
     {
         if (_known.TryGetValue(code, out var size)) return size;
         if (code.Length is 0 or > 32 || !code.All(char.IsAsciiLetterOrDigit)) return null;
@@ -68,7 +88,7 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
             request.Content = new StringContent(JsonSerializer.Serialize(new { oneCode = code }), Encoding.UTF8, "application/json");
             using var response = await _http.SendAsync(request);
             response.EnsureSuccessStatusCode();
-            size = Parse(await response.Content.ReadAsStringAsync());
+            size = Parse(await response.Content.ReadAsStringAsync(), model);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { return null; }
         if (size is null) return null;
@@ -82,32 +102,39 @@ public sealed class RollCatalog(string cacheFile, HttpMessageHandler? handler = 
         return size;
     }
 
-    internal static LabelSize? Parse(string json)
+    internal static LabelSize? Parse(string json, PrinterModel? model = null)
     {
+        model ??= PrinterModel.D11;
         using var doc = JsonDocument.Parse(json);
         if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("data", out var d) || d.ValueKind != JsonValueKind.Object) return null;
         double Number(string name) => d.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
         var cable = d.TryGetProperty("isCable", out var c) && c.ValueKind == JsonValueKind.True;
         double length = Number("width"), width = Number("height");
-        if (width > LabelDocument.MaxWidth) (length, width) = (width, length); // some are listed upright
+        // The catalogue says how far a label is turned on its roll: 90 or 270 when it lies sideways.
+        bool? sideways = d.TryGetProperty("rotate", out var t) && t.ValueKind == JsonValueKind.Number ? t.GetDouble() is 90 or 270 : null;
+        var upright = !model.Lengthwise && !(sideways ?? length > model.MaxAcross);
+        // Narrow printers always take labels sideways, so one that's listed upright is read turned.
+        var turn = model.Lengthwise && (width > model.MaxAcross || (sideways == false && length <= model.MaxAcross));
+        if (turn) (length, width) = (width, length);
+        var axis = turn ? "y" : "x";
         var areas = d.TryGetProperty("inputAreas", out var a) && a.ValueKind == JsonValueKind.Array ? a.GetArrayLength() : 0;
-        var size = new LabelSize(length, width);
-        if (cable) size = size with { Folded = areas != 1, Tail = Number("cableDirection") == 1 ? Number("cableLength") : 0 };
-        else if (areas == 2 && Left(a[0]) is { } first && Left(a[1]) is { } second)
+        var size = new LabelSize(length, width, Upright: upright);
+        if (cable) size = size with { Folded = areas != 1 && !(areas == 2 && Start(a[0], axis) == Start(a[1], axis) && Start(a[0], axis) is not null), Tail = Number("cableDirection") == 1 ? Number("cableLength") : 0 };
+        else if (areas == 2 && Start(a[0], axis) is { } first && Start(a[1], axis) is { } second)
         {
             // The catalogue doesn't name shapes, but where the two areas sit tells them apart.
             var apart = Math.Abs(second - first);
             var round = length == 2 * width && apart >= length / 2 - 0.1;
-            if (round && (length, width) == (LabelSize.RoundPair.Length, LabelSize.RoundPair.Width)) size = LabelSize.RoundPair;
+            if (round && !upright && (length, width) == (LabelSize.RoundPair.Length, LabelSize.RoundPair.Width)) size = LabelSize.RoundPair;
             else if (round) size = size with { Spot = Math.Min(Math.Round((length - apart) * 2) / 2, width) };
             else if (apart > 0.6 * length) size = size with { Side = Math.Min(25, Math.Round(length / 3, 1)) };
             else if (apart > 0.4 * length) size = size with { Folded = true };
         }
-        return Fits(size) ? size : null;
+        return Fits(size) && (upright ? length : width) <= model.MaxAcross ? size : null;
     }
 
-    private static double? Left(JsonElement area) =>
-        area.ValueKind == JsonValueKind.Object && area.TryGetProperty("x", out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : null;
+    private static double? Start(JsonElement area, string axis) =>
+        area.ValueKind == JsonValueKind.Object && area.TryGetProperty(axis, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : null;
 
     private static bool Fits(LabelSize s) =>
         s.Length is >= LabelDocument.MinLength and <= LabelDocument.MaxLength && s.Width is >= LabelDocument.MinWidth and <= LabelDocument.MaxWidth && s.Tail is >= 0 and <= 200;

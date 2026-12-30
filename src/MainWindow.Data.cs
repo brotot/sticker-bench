@@ -210,7 +210,7 @@ public partial class MainWindow
                 RowList.SelectedItem = row;
                 RowList.ScrollIntoView(row);
                 Say($"Printing row {n + 1} of {rows.Count}…");
-                await printer.PrintAsync(LabelRenderer.Render(doc, Model.DotsPerMm, row).Dots, copies, density);
+                await printer.PrintAsync(LabelRenderer.Render(doc, Model.DotsPerMm, row).Dots, copies, density, upright: doc.Upright);
                 ShowPrinter();
             }, () => _stop);
         }

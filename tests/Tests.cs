@@ -37,6 +37,15 @@ public class PacketTests
     [InlineData("D11-A123456789", true)]
     [InlineData("D110-G326030307", true)]
     [InlineData("D11_H-123", true)]
+    [InlineData("B1-H206030023", true)]
+    [InlineData("B21_Pro-G123456789", true)]
+    [InlineData("B21S-C2B-E100200300", true)]
+    [InlineData("D101-F330010203", true)]
+    [InlineData("M2_H-J412345678", true)]
+    [InlineData("N1-G912345678", true)]
+    [InlineData("B1 Speaker", false)]
+    [InlineData("M2-Keyboard", false)]
+    [InlineData("B4200312", false)]
     [InlineData("D1200", false)]
     [InlineData("Dryer", false)]
     public void Finds_only_printers(string name, bool yes) => Assert.Equal(yes, PrinterFinder.LooksLikePrinter(name));
@@ -83,6 +92,10 @@ sealed class FakePrinter : ITransport
     public byte ErrorCode = 2;
     public byte Connect = 2;
     public int Millivolts = 8004;
+    public int Busy; // how many times page commands are refused first
+    public byte[] Version = [9, 7];
+    public List<byte[]> Sizes { get; } = [];
+    public List<int> Checks { get; } = [];
     private readonly PacketReader _in = new();
     private int _copies = 1, _polls, _ends;
 
@@ -102,8 +115,13 @@ sealed class FakePrinter : ITransport
                 for (var i = 0; i < p.Data[5]; i++) Rows[(p.Data[0] << 8 | p.Data[1]) + i] = p.Data[6..];
                 return;
             case Cmd.EmptyRow:
-                for (var i = 0; i < p.Data[2]; i++) Rows[(p.Data[0] << 8 | p.Data[1]) + i] = new byte[12];
+                for (var i = 0; i < p.Data[2]; i++) Rows[(p.Data[0] << 8 | p.Data[1]) + i] = [];
                 return;
+            case Cmd.CheckLine: Checks.Add(p.Data[0] << 8 | p.Data[1]); Reply(0xD3, 1); return;
+            case Cmd.SetPageSize: Sizes.Add(p.Data); if (p.Data.Length >= 6) _copies = p.Data[4] << 8 | p.Data[5]; Reply(0x14, 1); return;
+            case Cmd.PageStart when Busy > 0: Busy--; Reply(0x04, 0); return;
+            case Cmd.PrinterInfo when p.Data[0] == 9: Reply(0x49, Version); return;
+            case Cmd.StatusData: Reply(0xB5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0); return;
             case Cmd.Connect: Reply(0xC2, Connect); return;
             case Cmd.PrinterInfo when p.Data[0] == 8: Reply(0x48, (byte)(ModelId >> 8), (byte)ModelId); return;
             case Cmd.PrinterInfo when p.Data[0] == 10: Reply(0x4A, 3); return;
@@ -202,7 +220,7 @@ public class ClientTests
 
     [Fact]
     public async Task Other_printers_are_refused() =>
-        Assert.Contains("isn't supported", (await Assert.ThrowsAsync<PrinterException>(() => Open(new FakePrinter { ModelId = 4096 }))).Message);
+        Assert.Contains("isn't supported", (await Assert.ThrowsAsync<PrinterException>(() => Open(new FakePrinter { ModelId = 5376 }))).Message);
 }
 
 public class LabelTests

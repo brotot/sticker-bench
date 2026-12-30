@@ -13,6 +13,8 @@ public sealed record PrinterState(PrinterModel Model, string Serial, int? Batter
 {
     /// <summary>Null when it isn't known. See <see cref="PowerWatcher"/>.</summary>
     public bool? PluggedIn { get; init; }
+    /// <summary>Null when the printer doesn't say, or says it in a way that can't be told apart.</summary>
+    public Version? Firmware { get; init; }
 }
 
 /// <summary>What the chip in a label roll says.</summary>
@@ -37,6 +39,7 @@ public sealed class NiimbotClient : IAsyncDisposable
 
     /// <summary>Longest silence, without progress, before a print is reported as stuck.</summary>
     internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    internal TimeSpan? RowDelay { get; init; }
     internal TimeSpan ReplyTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
     public NiimbotClient(ITransport transport)
@@ -80,11 +83,13 @@ public sealed class NiimbotClient : IAsyncDisposable
             var idData = (await RequestAsync(Cmd.PrinterInfo, [8])).Data;
             var id = idData.Length == 1 ? idData[0] << 8 : U16(idData, 0);
             var model = PrinterModel.Find(id, protocol)
-                ?? throw new PrinterException($"This printer (model number {id}) isn't supported. This app works with the NIIMBOT D11 and D110 families.");
+                ?? throw new PrinterException($"This printer (model number {id}) isn't supported yet.");
             State = new PrinterState(model, "", null, null);
 
             var serial = await TryRequestAsync(Cmd.PrinterInfo, [11]);
             State = State with { Serial = serial is null ? "" : System.Text.Encoding.ASCII.GetString(serial.Data) };
+            var firmware = await TryRequestAsync(Cmd.PrinterInfo, [9]);
+            State = State with { Firmware = firmware is null ? null : Firmware.Read(firmware.Data, model.Majors) };
             await RefreshCoreAsync();
             return State;
         }
@@ -135,7 +140,7 @@ public sealed class NiimbotClient : IAsyncDisposable
         return new RollInfo(code, U16(d, i) * 5 / 6, U16(d, i + 2), d[i + 4]);
     }
 
-    public async Task PrintAsync(Bitmap1 label, int copies, int density, IProgress<string>? progress = null)
+    public async Task PrintAsync(Bitmap1 label, int copies, int density, IProgress<string>? progress = null, bool upright = false)
     {
         if (State is null) throw new PrinterException("The printer isn't connected.");
         if (copies is < 1 or > 999) throw new ArgumentOutOfRangeException(nameof(copies));
@@ -144,9 +149,10 @@ public sealed class NiimbotClient : IAsyncDisposable
         try
         {
             var model = State.Model;
-            var rows = label.Width;
-            var cols = (model.HeadDots + 7) / 8 * 8;
-            var image = RasterEncoder.Encode(label, model.HeadDots);
+            var byPage = model.Sequence is PrintSequence.B21V1 or PrintSequence.B21L2B; // these print one copy at a time
+            var rows = upright ? label.Height : label.Width;
+            var cols = (RasterEncoder.Columns(upright ? label.Width : label.Height, model.HeadDots) + 7) / 8 * 8;
+            var image = RasterEncoder.Encode(label, model.HeadDots, upright, checks: byPage);
             byte[] copies16 = Be(copies), rows16 = Be(rows), cols16 = Be(cols);
             Volatile.Write(ref _lastPageIndex, 0);
             progress?.Report("Sending label…");
@@ -169,18 +175,38 @@ public sealed class NiimbotClient : IAsyncDisposable
                     await RequireAsync(Cmd.PageStart, [1]);
                     await RequireAsync(Cmd.SetPageSize, [.. rows16, .. cols16, .. copies16]);
                     break;
+                case PrintSequence.H1S:
+                    await RequireAsync(Cmd.PrintStart, copies16);
+                    await RequireAsync(Cmd.PageStart, [1]);
+                    await RequireAsync(Cmd.SetPageSize, [.. rows16, .. cols16, .. copies16, 0, 0, 0]);
+                    break;
+                case PrintSequence.B21V1:
+                case PrintSequence.B21L2B:
+                    await RequireAsync(Cmd.PrintStart, [1]);
+                    break;
                 case PrintSequence.V4:
                     await RequireAsync(Cmd.PrintStart, [.. copies16, 0, 0, 0, 0, 0, 1, 0]);
                     await RequireAsync(Cmd.SetPageSize, [.. rows16, .. cols16, .. copies16, 0, 0, 0, 0, 0, 0, 0]);
                     break;
             }
-            foreach (var p in image)
+            if (byPage)
             {
-                await SendAsync(p);
-                await Task.Delay(5); // the printer's buffer is small
+                for (var copy = 1; copy <= copies; copy++)
+                {
+                    progress?.Report(copies == 1 ? "Printing…" : $"Printing {copy} of {copies}…");
+                    await UntilReadyAsync(Cmd.PageStart); // refused until the copy before it is done
+                    await RequireAsync(Cmd.SetPageSize, [.. rows16, .. cols16]);
+                    await SendImageAsync(image, model);
+                    if (model.Sequence == PrintSequence.B21L2B) await UntilReadyAsync(Cmd.PageEnd);
+                    else await RequireAsync(Cmd.PageEnd, [1], TimeSpan.FromSeconds(10));
+                }
             }
-            await RequireAsync(Cmd.PageEnd, [1], TimeSpan.FromSeconds(10));
-            await WaitForCopiesAsync(copies, model.Sequence, progress);
+            else
+            {
+                await SendImageAsync(image, model);
+                await RequireAsync(Cmd.PageEnd, [1], TimeSpan.FromSeconds(10));
+                await WaitForCopiesAsync(copies, model.Sequence, progress);
+            }
             await EndPrintAsync(StallTimeout);
             started = false;
             await RefreshCoreAsync();
@@ -194,6 +220,27 @@ public sealed class NiimbotClient : IAsyncDisposable
             }
             _power.Printed(DateTime.UtcNow);
             _gate.Release();
+        }
+    }
+
+    private async Task SendImageAsync(List<Packet> image, PrinterModel model)
+    {
+        foreach (var p in image)
+        {
+            if (p.Command == Cmd.CheckLine) { await TryRequestAsync(p.Command, p.Data); continue; }
+            await SendAsync(p);
+            await Task.Delay(RowDelay ?? TimeSpan.FromMilliseconds(model.HeadDots <= 144 ? 5 : 10)); // the printer's buffer is small
+        }
+    }
+
+    /// <summary>Repeats a command until the printer accepts it.</summary>
+    private async Task UntilReadyAsync(byte command)
+    {
+        var until = DateTime.UtcNow + StallTimeout;
+        while ((await RequestAsync(command, [1], TimeSpan.FromSeconds(10))).Data.FirstOrDefault() == 0)
+        {
+            if (DateTime.UtcNow > until) throw new PrinterException("The printer stopped responding partway through. Check the labels and cover, then print again.");
+            await Task.Delay(200);
         }
     }
 
