@@ -111,6 +111,26 @@ public sealed class LabelDocument : Observable
         : Round ? Inside(second ? SecondSide : 0)
         : new(second ? SecondSide : 0, 0, SideLength, Width);
 
+    private Rect AreaOf(LabelElement e) => Area(Paired && !SameOnBothSides && e.X + e.Width / 2 >= Length / 2);
+
+    /// <summary>
+    /// Moves an item to the left, centre or right of the label, or of the side it's on. Left and right keep a small
+    /// margin, because prints land a little differently each time.
+    /// </summary>
+    /// <param name="drawnWidth">How much of the item's box is drawn in, when that's less than all of it.</param>
+    public void AlignAcross(LabelElement e, HorizontalAlign to, double? drawnWidth = null)
+    {
+        var area = AreaOf(e);
+        double drawn = Math.Min(drawnWidth ?? e.Width, e.Width), room = area.Width - drawn;
+        var margin = Round ? Math.Min(0, room / 2) : Math.Min(1, room / 2); // an item that's too long is centred
+        var left = area.X + to switch { HorizontalAlign.Left => margin, HorizontalAlign.Right => room - margin, _ => room / 2 };
+        e.X = Math.Round(left - (e.Width - drawn) / 2, 2);
+        if (e.Kind == ElementKind.Text) e.Align = to; // the words move too when their box already fills the label
+    }
+
+    /// <summary>Centres an item between the label's top and bottom.</summary>
+    public void AlignMiddle(LabelElement e) => e.Y = Math.Round((Width - e.Height) / 2, 2);
+
     /// <summary>Changes the label and scales its items to keep the layout.</summary>
     public void Resize(LabelSize size)
     {

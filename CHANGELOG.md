@@ -2,6 +2,11 @@
 
 Versions are major.minor.patch: minor for new features, patch for fixes. The app shows this file, so write entries for the person using it.
 
+## 1.6.0 - 2026-12-29
+
+- Buttons to move the selected item to the left, center or right of the label, or to the middle between top and bottom. Ctrl+L, Ctrl+E and Ctrl+R work too.
+- On round stickers and two-sided labels, they line the item up within its own circle or side.
+
 ## 1.5.0 - 2026-12-29
 
 - The app is now called Sticker Bench. It was Label Maker. Your settings and current label carry over.

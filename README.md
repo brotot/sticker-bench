@@ -5,6 +5,7 @@ Windows app for designing labels and printing them on a NIIMBOT D11 over Bluetoo
 Run `dist\StickerBench.exe`. It finds the printer by itself; pairing in Windows isn't required. A printer that's connected to the phone app can't be found.
 
 - Text that sizes itself to its box, QR codes, Code 128 barcodes and pictures
+- Buttons that move an item to the left, center, right or middle of the label, circle or side it's on
 - The preview shows the exact dots that will print
 - Recognizes the loaded roll and sets the label size, including folding cable labels, folding tags, jewelry tags and pairs of round stickers (same design on both sides, or a different one on each)
 - Prints one label per row of an Excel or CSV file (see below)

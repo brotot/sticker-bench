@@ -72,6 +72,19 @@
                 <TextBlock x:Name="NothingSelected" TextWrapping="Wrap" Opacity="0.75" Text="Select an item on the label to edit it." />
                 <StackPanel x:Name="Properties">
                     <TextBlock x:Name="KindText" FontWeight="SemiBold" />
+                    <UniformGrid Columns="4" Margin="0,8,-6,0" AutomationProperties.Name="Position on the label">
+                        <UniformGrid.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Padding" Value="2,6" />
+                                <Setter Property="Margin" Value="0,0,6,0" />
+                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Button Content="Left" Click="OnAlignLeft" ToolTip="Move to the left of the label (Ctrl+L)" />
+                        <Button Content="Center" Click="OnAlignCenter" ToolTip="Center between left and right (Ctrl+E)" />
+                        <Button Content="Right" Click="OnAlignRight" ToolTip="Move to the right of the label (Ctrl+R)" />
+                        <Button Content="Middle" Click="OnAlignMiddle" ToolTip="Center between top and bottom" />
+                    </UniformGrid>
                     <StackPanel x:Name="ValuePanel">
                         <TextBox x:Name="ValueBox" Margin="0,8,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150"
                                  VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Contents"
@@ -86,8 +99,8 @@
                             <ToggleButton Content="Bold" FontWeight="Bold" IsChecked="{Binding Bold}" Margin="0,0,6,0" />
                             <ToggleButton Content="Italic" FontStyle="Italic" IsChecked="{Binding Italic}" />
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Caption}" Text="Alignment" />
-                        <ComboBox x:Name="AlignBox" SelectedItem="{Binding Align}" HorizontalAlignment="Stretch" AutomationProperties.Name="Alignment" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Text alignment in its box" />
+                        <ComboBox x:Name="AlignBox" SelectedItem="{Binding Align}" HorizontalAlignment="Stretch" AutomationProperties.Name="Text alignment in its box" />
                         <CheckBox x:Name="FitBox" Content="Size text to fill its box" IsChecked="{Binding FitText}" Margin="0,12,0,0" />
                         <StackPanel x:Name="FontSizePanel">
                             <TextBlock Style="{StaticResource Caption}" Text="Text size (points)" />

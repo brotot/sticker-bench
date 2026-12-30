@@ -71,6 +71,18 @@ public static class LabelRenderer
                 if (part[x, y]) page[x + left, y + top] = true;
     }
 
+    /// <summary>The width a code or picture takes up in its box, where it's drawn centred at its own proportions.</summary>
+    public static double DrawnWidth(LabelElement e)
+    {
+        if (e.Kind == ElementKind.QrCode) return Math.Min(e.Width, e.Height);
+        if (e.Kind != ElementKind.Image || e.Image is null) return e.Width;
+        try { return LoadImage(e.Image) is var i ? Math.Min(e.Width, e.Height * i.PixelWidth / i.PixelHeight) : e.Width; }
+        catch (Exception ex) when (Unreadable(ex)) { return e.Width; }
+    }
+
+    private static bool Unreadable(Exception ex) => ex is NotSupportedException or FileFormatException or IOException or ArgumentException
+        or InvalidOperationException or System.Runtime.InteropServices.COMException;
+
     // ---- Text
 
     private static Bitmap1? DrawText(LabelElement e, int w, int h, double dotsPerMm)
@@ -182,7 +194,7 @@ public static class LabelRenderer
         if (e.Image is null) { problem = "This picture is missing."; return null; }
         BitmapSource source;
         try { source = LoadImage(e.Image); }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or IOException or ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (Unreadable(ex))
         {
             problem = "This picture can't be read.";
             return null;

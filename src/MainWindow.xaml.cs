@@ -61,6 +61,9 @@ public partial class MainWindow : Window
         Shortcut(Key.S, ModifierKeys.Control, () => OnSave(this, new()));
         Shortcut(Key.P, ModifierKeys.Control, () => OnPrint(this, new()));
         Shortcut(Key.D, ModifierKeys.Control, () => OnDuplicate(this, new()));
+        Shortcut(Key.L, ModifierKeys.Control, () => Align(HorizontalAlign.Left));
+        Shortcut(Key.E, ModifierKeys.Control, () => Align(HorizontalAlign.Center));
+        Shortcut(Key.R, ModifierKeys.Control, () => Align(HorizontalAlign.Right));
         Activated += async (_, _) => { if (!_busy) await LoadDataAsync(); }; // picks up edits made in Excel
         Loaded += async (_, _) => await ConnectAsync(quiet: true);
     }
@@ -377,6 +380,12 @@ public partial class MainWindow : Window
         else if (!files[0].EndsWith(".label", StringComparison.OrdinalIgnoreCase)) AddImage(files[0]);
         else if (OfferToSave()) OpenFile(files[0]);
     }
+
+    private void OnAlignLeft(object s, RoutedEventArgs e) => Align(HorizontalAlign.Left);
+    private void OnAlignCenter(object s, RoutedEventArgs e) => Align(HorizontalAlign.Center);
+    private void OnAlignRight(object s, RoutedEventArgs e) => Align(HorizontalAlign.Right);
+    private void OnAlignMiddle(object s, RoutedEventArgs e) { if (Canvas.Selected is { } x) _doc.AlignMiddle(x); }
+    private void Align(HorizontalAlign to) { if (Canvas.Selected is { } x) _doc.AlignAcross(x, to, LabelRenderer.DrawnWidth(x)); }
 
     private void OnDuplicate(object s, RoutedEventArgs e)
     {
