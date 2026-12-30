@@ -148,13 +148,12 @@ For any other roll, the app looks the size up in NIIMBOT's online catalogue the 
 ## 🔎 How it works
 
 ```mermaid
-flowchart LR
-    A[Label design] --> C[Exact dots]
-    B[Excel or CSV row] --> C
-    C --> D[Printer commands]
-    D -- Bluetooth LE --> E[NIIMBOT D11]
-    E -- roll code --> F[Label size]
-    F --> A
+flowchart TD
+    R[Chip in the roll] -- label size --> A[Label design]
+    B[Excel or CSV row] -- text and codes --> A
+    A --> C[Exact dots]
+    C --> P[Preview on screen]
+    C -- Bluetooth LE --> E[NIIMBOT D11]
 ```
 
 The preview and the printer get the same dots, so what you see is what prints.
