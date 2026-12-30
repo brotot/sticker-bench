@@ -10,6 +10,7 @@ namespace StickerBench.Labels;
 
 public enum ElementKind { Text, QrCode, Barcode, Image }
 public enum HorizontalAlign { Left, Center, Right }
+public enum VerticalAlign { Top, Middle, Bottom }
 
 public abstract class Observable : INotifyPropertyChanged
 {
@@ -29,6 +30,7 @@ public sealed class LabelElement : Observable
     private string _text = "", _font = "Segoe UI";
     private bool _bold, _italic, _fitText = true, _showText = true, _dither = true;
     private HorizontalAlign _align = HorizontalAlign.Center;
+    private VerticalAlign _alignDown = VerticalAlign.Middle;
     private byte[]? _image;
 
     public ElementKind Kind { get; init; }
@@ -44,6 +46,8 @@ public sealed class LabelElement : Observable
     public bool Bold { get => _bold; set => Set(ref _bold, value); }
     public bool Italic { get => _italic; set => Set(ref _italic, value); }
     public HorizontalAlign Align { get => _align; set => Set(ref _align, value); }
+    /// <summary>Where text sits between the top and bottom of its box.</summary>
+    public VerticalAlign AlignDown { get => _alignDown; set => Set(ref _alignDown, value); }
     /// <summary>Prints a barcode's value underneath it.</summary>
     public bool ShowText { get => _showText; set => Set(ref _showText, value); }
     /// <summary>Shades photos with dots; off gives clean edges for logos and line art.</summary>
@@ -53,7 +57,7 @@ public sealed class LabelElement : Observable
     public LabelElement Copy() => new()
     {
         Kind = Kind, X = X, Y = Y, Width = Width, Height = Height, Text = Text, Font = Font, FontSize = FontSize, FitText = FitText,
-        Bold = Bold, Italic = Italic, Align = Align, ShowText = ShowText, Dither = Dither, Image = Image,
+        Bold = Bold, Italic = Italic, Align = Align, AlignDown = AlignDown, ShowText = ShowText, Dither = Dither, Image = Image,
     };
 }
 
@@ -114,22 +118,32 @@ public sealed class LabelDocument : Observable
     private Rect AreaOf(LabelElement e) => Area(Paired && !SameOnBothSides && e.X + e.Width / 2 >= Length / 2);
 
     /// <summary>
-    /// Moves an item to the left, centre or right of the label, or of the side it's on. Left and right keep a small
-    /// margin, because prints land a little differently each time.
+    /// Moves an item to the left, centre or right of the label, or of the side it's on. Edges keep a small margin,
+    /// because prints land a little differently each time.
     /// </summary>
     /// <param name="drawnWidth">How much of the item's box is drawn in, when that's less than all of it.</param>
     public void AlignAcross(LabelElement e, HorizontalAlign to, double? drawnWidth = null)
     {
         var area = AreaOf(e);
-        double drawn = Math.Min(drawnWidth ?? e.Width, e.Width), room = area.Width - drawn;
-        var margin = Round ? Math.Min(0, room / 2) : Math.Min(1, room / 2); // an item that's too long is centred
-        var left = area.X + to switch { HorizontalAlign.Left => margin, HorizontalAlign.Right => room - margin, _ => room / 2 };
-        e.X = Math.Round(left - (e.Width - drawn) / 2, 2);
+        e.X = PlaceAlong(area.X, area.Width, e.Width, drawnWidth, Round ? 0 : 1, (int)to);
         if (e.Kind == ElementKind.Text) e.Align = to; // the words move too when their box already fills the label
     }
 
-    /// <summary>Centres an item between the label's top and bottom.</summary>
-    public void AlignMiddle(LabelElement e) => e.Y = Math.Round((Width - e.Height) / 2, 2);
+    /// <summary>Moves an item to the top, middle or bottom of what the printer can reach on the label.</summary>
+    public void AlignDown(LabelElement e, VerticalAlign to, double? drawnHeight = null)
+    {
+        var area = AreaOf(e);
+        e.Y = PlaceAlong(area.Y, area.Height, e.Height, drawnHeight, Round ? 0 : Math.Max(1, (area.Height - 12) / 2), (int)to);
+        if (e.Kind == ElementKind.Text) e.AlignDown = to;
+    }
+
+    /// <param name="to">0 for the start, 1 for the centre, 2 for the end.</param>
+    private static double PlaceAlong(double start, double length, double size, double? drawnSize, double margin, int to)
+    {
+        double drawn = Math.Min(drawnSize ?? size, size), room = length - drawn;
+        margin = Math.Min(margin, room / 2); // an item that's too big is centred
+        return Math.Round(start + to switch { 0 => margin, 2 => room - margin, _ => room / 2 } - (size - drawn) / 2, 2);
+    }
 
     /// <summary>Changes the label and scales its items to keep the layout.</summary>
     public void Resize(LabelSize size)

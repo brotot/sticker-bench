@@ -71,13 +71,19 @@ public static class LabelRenderer
                 if (part[x, y]) page[x + left, y + top] = true;
     }
 
-    /// <summary>The width a code or picture takes up in its box, where it's drawn centred at its own proportions.</summary>
-    public static double DrawnWidth(LabelElement e)
+    /// <summary>The size a code or picture takes up in its box, where it's drawn centred at its own proportions.</summary>
+    public static Size DrawnSize(LabelElement e)
     {
-        if (e.Kind == ElementKind.QrCode) return Math.Min(e.Width, e.Height);
-        if (e.Kind != ElementKind.Image || e.Image is null) return e.Width;
-        try { return LoadImage(e.Image) is var i ? Math.Min(e.Width, e.Height * i.PixelWidth / i.PixelHeight) : e.Width; }
-        catch (Exception ex) when (Unreadable(ex)) { return e.Width; }
+        var box = new Size(e.Width, e.Height);
+        if (e.Kind == ElementKind.QrCode) return new(Math.Min(box.Width, box.Height), Math.Min(box.Width, box.Height));
+        if (e.Kind != ElementKind.Image || e.Image is null) return box;
+        try
+        {
+            var i = LoadImage(e.Image);
+            var scale = Math.Min(box.Width / i.PixelWidth, box.Height / i.PixelHeight);
+            return new(i.PixelWidth * scale, i.PixelHeight * scale);
+        }
+        catch (Exception ex) when (Unreadable(ex)) { return box; }
     }
 
     private static bool Unreadable(Exception ex) => ex is NotSupportedException or FileFormatException or IOException or ArgumentException
@@ -90,7 +96,7 @@ public static class LabelRenderer
         if (string.IsNullOrWhiteSpace(e.Text)) return null;
         var size = e.FitText ? FitSize(e, w, h) : e.FontSize / 72 * 25.4 * dotsPerMm;
         var text = Layout(e, e.Text, size, w);
-        var y = Math.Max(0, (h - text.Height) / 2);
+        var y = Math.Max(0, (h - text.Height) * e.AlignDown switch { VerticalAlign.Top => 0, VerticalAlign.Bottom => 1, _ => 0.5 });
         return Threshold(Gray(w, h, dc => dc.DrawText(text, new Point(0, y))), w, h);
     }
 

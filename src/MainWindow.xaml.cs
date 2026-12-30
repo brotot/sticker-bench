@@ -384,8 +384,11 @@ public partial class MainWindow : Window
     private void OnAlignLeft(object s, RoutedEventArgs e) => Align(HorizontalAlign.Left);
     private void OnAlignCenter(object s, RoutedEventArgs e) => Align(HorizontalAlign.Center);
     private void OnAlignRight(object s, RoutedEventArgs e) => Align(HorizontalAlign.Right);
-    private void OnAlignMiddle(object s, RoutedEventArgs e) { if (Canvas.Selected is { } x) _doc.AlignMiddle(x); }
-    private void Align(HorizontalAlign to) { if (Canvas.Selected is { } x) _doc.AlignAcross(x, to, LabelRenderer.DrawnWidth(x)); }
+    private void OnAlignTop(object s, RoutedEventArgs e) => Align(VerticalAlign.Top);
+    private void OnAlignMiddle(object s, RoutedEventArgs e) => Align(VerticalAlign.Middle);
+    private void OnAlignBottom(object s, RoutedEventArgs e) => Align(VerticalAlign.Bottom);
+    private void Align(HorizontalAlign to) { if (Canvas.Selected is { } x) _doc.AlignAcross(x, to, LabelRenderer.DrawnSize(x).Width); }
+    private void Align(VerticalAlign to) { if (Canvas.Selected is { } x) _doc.AlignDown(x, to, LabelRenderer.DrawnSize(x).Height); }
 
     private void OnDuplicate(object s, RoutedEventArgs e)
     {
@@ -533,9 +536,13 @@ public partial class MainWindow : Window
     {
         ConnectButton.Content = _printer is null ? "Connect" : "Disconnect";
         var state = _printer?.State;
-        PrinterText.Text = state is null ? "No printer connected"
-            : $"{_settings.PrinterName}{(state.BatteryPercent is { } b ? $", battery {b}%" : "")}{state.PluggedIn switch { true => ", plugged in", false => ", on battery", _ => "" }}";
-        PrinterText.ToolTip = state?.PluggedIn is null ? null : "Judged from changes in the battery voltage, because the printer doesn't report its charger.";
+        PrinterText.Text = state is null ? "No printer connected" : _settings.PrinterName;
+        Battery.Visibility = state?.BatteryPercent is null ? Visibility.Collapsed : Visibility.Visible;
+        Battery.Percent = state?.BatteryPercent ?? 0;
+        Battery.PluggedIn = state?.PluggedIn == true;
+        var power = $"Battery {Battery.Percent}%{(Battery.PluggedIn ? ", plugged in" : "")}";
+        Battery.ToolTip = power;
+        System.Windows.Automation.AutomationProperties.SetName(Battery, power);
         RollText.Text = state?.Roll is { Total: > 0 } r ? $"{r.Left} of {r.Total} labels left" : "";
         RollText.Visibility = RollText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

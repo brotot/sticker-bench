@@ -13,4 +13,15 @@ static class TestScan
         var reader = new ZXing.BarcodeReaderGeneric { Options = { TryHarder = true } };
         return reader.Decode(new ZXing.RGBLuminanceSource(lum, w, h, ZXing.RGBLuminanceSource.BitmapFormat.Gray8))?.Text;
     }
+
+    /// <summary>Runs drawing code on the kind of thread it needs.</summary>
+    public static void Sta(Action test)
+    {
+        Exception? error = null;
+        var t = new Thread(() => { try { test(); } catch (Exception e) { error = e; } });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (error is not null) throw new Xunit.Sdk.XunitException(error.ToString());
+    }
 }
