@@ -8,7 +8,7 @@
     <RootNamespace>StickerBench</RootNamespace>
     <AssemblyName>StickerBench</AssemblyName>
     <Product>Sticker Bench</Product>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
