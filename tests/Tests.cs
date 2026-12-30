@@ -34,7 +34,7 @@ public class PacketTests
     }
 
     [Theory]
-    [InlineData("D11-F923011846", true)]
+    [InlineData("D11-A123456789", true)]
     [InlineData("D110-G326030307", true)]
     [InlineData("D11_H-123", true)]
     [InlineData("D1200", false)]
