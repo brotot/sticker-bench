@@ -5,13 +5,14 @@
   <img src="docs/images/logo-light.svg" alt="Sticker Bench" width="460">
 </picture>
 
-**Design labels on your PC and print them on a NIIMBOT label printer over Bluetooth.**<br>
+**Design labels on your PC or Mac and print them on a NIIMBOT label printer over Bluetooth.**<br>
 No phone, no account, no driver.
 
 [![Download](https://img.shields.io/badge/Download-Latest_release-1FA5A8?style=flat-square)](../../releases/latest)
 [![Changelog](https://img.shields.io/badge/What's_new-Changelog-0E5866?style=flat-square)](CHANGELOG.md)
 [![MIT license](https://img.shields.io/badge/License-MIT-F28066?style=flat-square)](LICENSE)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10_%7C_11-0078D4?style=flat-square)
+![macOS 14 or later](https://img.shields.io/badge/macOS-14_or_later-444444?style=flat-square&logo=apple&logoColor=white)
 ![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 ![Bluetooth LE](https://img.shields.io/badge/Bluetooth-LE-0082FC?style=flat-square&logo=bluetooth&logoColor=white)
 
@@ -45,7 +46,7 @@ No phone, no account, no driver.
 
 ## 💡 What is Sticker Bench?
 
-NIIMBOT's small label printers are meant to be used from a phone. Sticker Bench lets you use them from Windows instead: lay out a label with a mouse and keyboard, see the exact dots that will print, and send it straight to the printer. It reads the chip in the loaded roll, so the label on screen already matches the one in the printer.
+NIIMBOT's small label printers are meant to be used from a phone. Sticker Bench lets you use them from Windows or a Mac instead: lay out a label with a mouse and keyboard, see the exact dots that will print, and send it straight to the printer. It reads the chip in the loaded roll, so the label on screen already matches the one in the printer.
 
 <div align="center">
 <img src="docs/images/printed.jpg" alt="Three printed labels, each with a QR code, a product name, a size and a price" width="860"><br>
@@ -54,15 +55,23 @@ NIIMBOT's small label printers are meant to be used from a phone. Sticker Bench 
 
 ## 🚀 Get started
 
-1. Download `StickerBench.exe` from the [latest release](../../releases/latest). It runs by itself, with nothing to install.
-2. Turn the printer on and open the app. It finds the printer without pairing in Windows.
+1. Download the app from the [latest release](../../releases/latest):
+
+   | Your computer | File |
+   |---|---|
+   | Windows 10 or 11 | `StickerBench.exe`, which runs by itself with nothing to install |
+   | Mac with Apple silicon (M1 or later) | `StickerBench-mac-apple-silicon.zip` |
+   | Mac with an Intel processor | `StickerBench-mac-intel.zip` |
+
+   On a Mac, open the zip and drag **Sticker Bench** to your Applications folder. **Apple menu > About This Mac** shows which kind you have.
+2. Turn the printer on and open the app. There's no need to pair the printer first. On a Mac, press **Connect** the first time and allow Bluetooth when macOS asks.
 3. Add text, a code or a picture, then press **Print**.
 
 > [!TIP]
 > Printer not found? Close the NIIMBOT app on your phone. The printer accepts only one connection at a time.
 
 > [!NOTE]
-> The app isn't code-signed, so Windows may show a warning the first time you open it.
+> The Windows app isn't code-signed, so Windows may show a warning the first time you open it.
 
 ## ✨ Features
 
@@ -79,6 +88,8 @@ NIIMBOT's small label printers are meant to be used from a phone. Sticker Bench 
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
+
+On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>. Redo is <kbd>Shift</kbd> + <kbd>⌘</kbd> + <kbd>Z</kbd>.
 
 | Keys | Action |
 |---|---|
@@ -204,7 +215,7 @@ The preview and the printer get the same dots, so what you see is what prints.
 
 ## 🔧 Development
 
-You need Windows and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
+For the Windows app, you need Windows and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
 
 ```powershell
 dotnet run --project src     # run the app
@@ -216,13 +227,14 @@ dotnet test tests            # run the tests, including a simulated printer
 | `src/Printer` | Protocol, print sequences, Bluetooth LE |
 | `src/Labels` | Label file, drawing, editor canvas, spreadsheets, roll list |
 | `tests` | Tests and the simulated printer |
+| `mac` | The Mac app and its tests |
 
 ### On a Mac
 
-The Mac version is in progress. It has printed its first label on a D11. It shares the protocol, label files, spreadsheets and tests with the Windows app, and has its own window (Avalonia), drawing and Bluetooth in `mac`. You need macOS 14 or later, Xcode and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+The Mac app shares the protocol, label files, spreadsheets and tests with the Windows app, and has its own window (Avalonia), drawing and Bluetooth in `mac`. You need macOS 14 or later, Xcode and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```sh
-mac/build.sh            # makes dist/Sticker Bench.app
+mac/build.sh            # makes dist/Sticker Bench.app, or add x64 for Intel Macs
 dotnet test mac/tests   # the shared tests, plus the Mac window with a simulated printer
 ```
 
@@ -235,13 +247,14 @@ dotnet test mac/tests   # the shared tests, plus the Mac window with a simulated
 <summary><b>Making a release</b></summary>
 
 1. Raise `<Version>` in `src/StickerBench.csproj` and add an entry at the top of [CHANGELOG.md](CHANGELOG.md). A test checks that they match, and the app shows the changelog when you click its version number.
-2. Build the single-file app:
+2. On Windows, build the single-file app:
 
    ```powershell
    dotnet publish src -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
    ```
 
-3. Commit, tag the commit `v` + version, push both, and create a GitHub release with `dist\StickerBench.exe` attached.
+3. On a Mac, with `SIGN_AS` and `NOTARY_PROFILE` set as above, run `mac/build.sh` and then `mac/build.sh x64`. Each makes a zip in `dist`.
+4. Commit, tag the commit `v` + version, push both, and create a GitHub release with `StickerBench.exe` and both Mac zips attached. Attach all three before publishing, because both apps tell people about the newest release.
 
 </details>
 
@@ -251,7 +264,7 @@ dotnet test mac/tests   # the shared tests, plus the Mac window with a simulated
 - It uses protocol 1 and has a 96-dot print head.
 - The roll chip's capacity is 6/5 of the real label count.
 - The printer has no known signal for its charger. The app works it out from jumps in the battery voltage, so it only knows once it has seen the charger connected or removed.
-- Looked-up rolls are kept in `%APPDATA%\Sticker Bench\rolls.json`.
+- Looked-up rolls are kept in `%APPDATA%\Sticker Bench\rolls.json`, or `~/Library/Application Support/Sticker Bench/rolls.json` on a Mac.
 
 </details>
 
