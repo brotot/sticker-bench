@@ -20,7 +20,8 @@ sign() {
 find "$app/Contents/MacOS" -name '*.dylib' | while IFS= read -r lib; do sign "$lib"; done
 sign --entitlements mac/StickerBench.entitlements "$app"
 codesign --verify --strict "$app"
-zip="dist/StickerBench-mac-$arch.zip"
+case "$arch" in arm64) kind=apple-silicon ;; *) kind=intel ;; esac
+zip="dist/StickerBench-mac-$kind.zip"
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 # Set NOTARY_PROFILE to the name used with "xcrun notarytool store-credentials" to have Apple check the app.

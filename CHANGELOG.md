@@ -2,6 +2,12 @@
 
 Versions are major.minor.patch: minor for new features, patch for fixes. The app shows this file, so write entries for the person using it.
 
+## 1.9.0 - 2026-12-31
+
+- Sticker Bench now runs on Macs too, with macOS 14 or later. There's a download for Apple silicon and one for Intel. The Intel one hasn't been tried on a real Intel Mac yet, so please report how it does.
+- Label files open in both the Windows and Mac apps. If a label uses a font your Mac doesn't have, the app tells you and draws it in Helvetica Neue.
+- Nothing changes in the Windows app.
+
 ## 1.8.0 - 2026-12-29
 
 - Works with more NIIMBOT printers: the D101, N1 and H1S, and the wide B1, B1 Pro, B21 family, M2, B3S_P and B4. These follow published notes and haven't been tried with Sticker Bench yet, so please report how yours does.
