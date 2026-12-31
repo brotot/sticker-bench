@@ -4,6 +4,7 @@ using System.Text;
 using StickerBench.Labels;
 using StickerBench.Printer;
 using Xunit;
+using static StickerBench.Tests.Drawing;
 
 namespace StickerBench.Tests;
 
@@ -120,15 +121,5 @@ public class DataTests
         }, () => false);
         Assert.Equal([0, 1, 2], paper);
         Assert.Equal(3, f.Commands.Count(x => x == Cmd.PrintStart));
-    }
-
-    private static void Sta(Action test)
-    {
-        Exception? error = null;
-        var t = new Thread(() => { try { test(); } catch (Exception e) { error = e; } });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-        if (error is not null) throw new Xunit.Sdk.XunitException(error.ToString());
     }
 }

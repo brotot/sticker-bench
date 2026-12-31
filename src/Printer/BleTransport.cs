@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
-using System.Text.RegularExpressions;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
@@ -14,12 +13,6 @@ public sealed record FoundPrinter(string Name, ulong Address);
 public static partial class PrinterFinder
 {
     private static readonly Guid Service = new("e7810a71-73ae-499d-8c15-faa9aef0c3f2");
-
-    // The other names are short enough to match unrelated devices, so those need a serial number too.
-    [GeneratedRegex(@"^(D1(1|10)([-_ SHMP]|$)|(D101|B1|B21|B3S|B4|M2|N1|H1S)(?=[-_ SPHC])[-_ A-Z0-9]*[0-9]{5}[A-Z0-9]*$)", RegexOptions.IgnoreCase)]
-    private static partial Regex PrinterName();
-
-    internal static bool LooksLikePrinter(string name) => PrinterName().IsMatch(name);
 
     public static async Task EnsureBluetoothOnAsync()
     {

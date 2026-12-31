@@ -65,17 +65,13 @@ public class AlignTests
     }
 
     [Fact]
-    public void Every_kind_of_item_moves_all_six_ways() => TestScan.Sta(() =>
+    public void Every_kind_of_item_moves_all_six_ways() => Drawing.Sta(() =>
     {
-        var pixels = new byte[40 * 10];
-        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(40, 10, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, pixels, 40)));
-        var png = new System.IO.MemoryStream();
-        encoder.Save(png);
+        var png = Drawing.BlackPng(40, 10);
         foreach (var kind in Enum.GetValues<ElementKind>())
         {
             // The box covers most of the label, and what's drawn in it is smaller. Text only moves inside its box here.
-            var e = new LabelElement { Kind = kind, Text = "Hi", Image = png.ToArray(), Dither = false, ShowText = false, FitText = false, FontSize = 10,
+            var e = new LabelElement { Kind = kind, Text = "Hi", Image = png, Dither = false, ShowText = false, FitText = false, FontSize = 10,
                 X = 1, Y = 1, Width = kind is ElementKind.Text ? 38 : 20, Height = kind is ElementKind.Text ? 10 : 7 };
             var doc = new LabelDocument { Elements = { e } };
             (double X, double Y) Ink()
